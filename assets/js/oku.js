@@ -47,10 +47,11 @@
   var CAPALAR = ['.step-content h2', '.portal-hero-text h1'];
   var SES_YOLU = 'assets/ses/';
 
-  /* IKONLAR ICERIDE, sprite'a bagli DEGIL: sprite index.html ve
-     portal.html'de var ama lesson-1-2.html'de YOK; <use href="#icon-..">
-     orada hic cozulmezdi. Sayfadaki diger ikonlarla ayni dil:
-     24x24 viewBox, currentColor, stroke 1.75. */
+  /* IKONLAR ICERIDE, sprite'a bagli DEGIL: her sayfanin sprite'i kendi
+     sembol setini tasiyor (bu dugme yazildiginda bir ders sayfasinda hic
+     sprite yoktu); sembolu olmayan sayfada <use href="#icon-.."> bos
+     kalirdi. Sayfadaki diger ikonlarla ayni dil: 24x24 viewBox,
+     currentColor, stroke 1.75. */
   var IKON_HOPARLOR =
     '<svg class="oku-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
     'stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +

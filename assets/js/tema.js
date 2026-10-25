@@ -48,6 +48,34 @@
   // Sayfa boyanmadan önce.
   uygula(oku() || sistem());
 
+  /* GİRİŞ KAPISI BEKLENİYOR (2026-10-24, Arda: "siteye girdim, Deneyap
+     Atölyem yazmadan anlık olarak siteyi gösterdi, sanki giriş yapmışım
+     gibi"). Hesabı olmayana giriş ekranını learner-ui.js açar, o da
+     sayfanın sonunda yüklenir: arada site bir an çıplak görünüyordu. Bu
+     dosya her sayfada <head>'de ilk koşan betik ve aynı "ilk karede yanlış
+     görünüş" sorununu tema için zaten çözüyor; oturum yoksa (ya da
+     belirtecin süresi bitmişse) sayfa ilk karede örtülür (learner.css:
+     html.kapi-bekliyor). Örtüyü learner-ui.js requireAccount kaldırır.
+     Güvenlik ağı: sayfa yüklendikten 1,5 sn sonra her durumda kalkar. */
+  (function () {
+    if (location.protocol === 'file:' && (location.search || '').indexOf('cloud=off') !== -1) return;
+    var oturum = null;
+    try { oturum = JSON.parse(localStorage.getItem('learner_session_v1') || 'null'); } catch (e) {}
+    if (oturum && oturum.token) {
+      var bitti = false;
+      try {
+        var p = String(oturum.token).split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
+        var exp = JSON.parse(atob(p + '==='.slice((p.length + 3) % 4))).exp;
+        bitti = typeof exp === 'number' && exp < Math.floor(Date.now() / 1000);
+      } catch (e) {}
+      if (!bitti) return;
+    }
+    kok.classList.add('kapi-bekliyor');
+    window.addEventListener('load', function () {
+      setTimeout(function () { kok.classList.remove('kapi-bekliyor'); }, 1500);
+    });
+  })();
+
   // Seçim yapılmadıysa sistem değişince (ör. akşam otomatik koyu) takip et.
   try {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {

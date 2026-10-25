@@ -454,12 +454,107 @@ window.Hareket = (function () {
      durdur ve satır içi stili temizle — yoksa inline opacity .is-ghost'u
      ezer (wd-place'in fill-mode hatasının aynısı). */
   function birak(parca) {
+    // Kart takma (kartTak) anime'siz kendi rAF'ıyla döner: erken dönüşten ÖNCE bitsin (yoksa işaretler kalır).
+    if (parca && parca._hkKart) parca._hkKart.bitir();
     if (!parca || !window.anime) return;
     if (parca._hkTak) { parca._hkTak.pause(); parca._hkTak = null; }
     anime.remove(parca);
     parca.style.transform = '';
     parca.style.opacity = '';
     parca.querySelectorAll('.hk-kalem').forEach(function (k) { anime.remove(k); k.remove(); });
+  }
+
+  /* ---- Kartı breadboard'a takma (2026-10-19; Arda: "kartı breadboard'a takma animasyonu, motion design") ----
+     Evreler TEK yerde; 3B (sahne3b.js) ve 2B (kartTak) aynı saatten okur. Her kare t'den sıfırdan
+     (kurulum-sahne.js ilkesi): dondurma/sarma güvenli. y hiçbir anda 0'ın altına inmez — eski outBack
+     kartı ~180–400 ms tahtanın içine gömüyordu. Eğik/kayık geliş yok: çocuk "eğik tak" diye okumasın. */
+  const KART_TAK = { hedef: [0, 400], getir: [400, 800], hizala: [800, 1100], kontrol: [1100, 1340],
+                     bastir: [1340, 1620], bos: [1620, 2230], halka: true };
+  const KART_EVRE = ['hedef', 'getir', 'hizala', 'kontrol', 'bastir', 'bos'];
+  function kartPoz(t, o) {
+    const K = KART_TAK, kis = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+    const ilerle = (e) => kis((t - K[e][0]) / (K[e][1] - K[e][0]));
+    const outCubic = (x) => 1 - Math.pow(1 - x, 3), inOutSine = (x) => (1 - Math.cos(Math.PI * x)) / 2, inQuad = (x) => x * x;
+    let evre = 'bitti';
+    for (let i = 0; i < KART_EVRE.length; i++) if (t < K[KART_EVRE[i]][1]) { evre = KART_EVRE[i]; break; }
+    let y;
+    if (t < K.hizala[0]) y = o.H0 + (o.H1 - o.H0) * outCubic(ilerle('getir'));
+    else if (t < K.kontrol[0]) y = o.H1 + (o.Hh - o.H1) * inOutSine(ilerle('hizala'));
+    else if (t < K.bastir[0]) y = o.Hh;
+    else y = o.Hh * (1 - inQuad(ilerle('bastir')));
+    const b = t - K.bos[0], hk = t - K.kontrol[0], hs = t - K.bastir[1];
+    return {
+      evre: evre,
+      gorun: t >= K.getir[0],
+      y: Math.max(0, y),
+      hedef: t < K.bastir[0] ? 0.85 * kis(t / 250) + 0.15 * ilerle('kontrol') : 1 - ilerle('bastir'),
+      bos: b < 0 || t >= K.bos[1] ? 0 : (b < 130 ? b / 130 : 1 - (b - 130) / 480),
+      halka: !K.halka || hk < 0 || hs >= 180 ? 0 : (hk < 150 ? hk / 150 : hs < 0 ? 1 : 1 - hs / 180),
+      halkaOlcek: hk < 150 ? 1.3 - 0.3 * kis(hk / 150) : hs < 0 ? 1 - 0.2 * inQuad(ilerle('bastir')) : 0.8 + 0.6 * kis(hs / 180)
+    };
+  }
+
+  /* 2B yedek (WebGL yokken; 3B açıkken s3b-gizli → no-op). Üstten bakışta yükseklik ÖLÇEKLE anlatılır:
+     eğim, translateY, scaleY ezilmesi yok. Işıklar kartın ve kablonun ALTINDA (#wd-usb'den önce; kart
+     gelince örter), halkalar kartın içinde (onunla ölçeklenir; #wd-part-kart'ın kendi transform özniteliği
+     yok, halka koordinatı sahne koordinatı). Kare başına yalnız SVG özniteliği + kartın kendi satır içi stili
+     (hepsi SVG öğesi: odak.js görmez). */
+  const KART_2B = { H0: 0.08, H1: 0.03, Hh: 0.012 };   // scale(1 + y): üstten bakışta "yukarıda" = büyük
+  function kartTak(parca, delik) {
+    if (!animeAcik || !parca || !delik) return null;   // anime yoksa CSS wd-place oynar (hk-anime yok): yarışmasın
+    const svg = parca.ownerSVGElement;
+    // 3B gösteriyorsa ya da yükleniyorsa 2B gizli; satır içi transform 3B'nin kart matrisini dondururdu (sahne3b.js kartGuncelle).
+    if (!svg || svg.classList.contains('s3b-gizli') || document.documentElement.classList.contains('s3b-bekle')) return null;
+    birak(parca);
+    const usb = svg.querySelector('#wd-usb');
+    const katman = function (noktalar, ad) {
+      const g = document.createElementNS(SVGNS, 'g');
+      g.setAttribute('class', 'hk-kart-isik ' + ad); g.setAttribute('opacity', '0');
+      noktalar.forEach(function (p) {
+        const c = document.createElementNS(SVGNS, 'circle');
+        c.setAttribute('cx', p[0]); c.setAttribute('cy', p[1]); c.setAttribute('r', '4.6'); g.appendChild(c);
+      });
+      (usb || parca).parentNode.insertBefore(g, usb || parca);
+      return g;
+    };
+    const hedef = katman(delik.hedef, 'is-hedef'), bos = katman(delik.bos, 'is-bos');
+    const halkalar = KART_TAK.halka ? delik.halka.map(function (p) {
+      const g = document.createElementNS(SVGNS, 'g');
+      g.setAttribute('class', 'hk-kart-halka'); g.setAttribute('opacity', '0');
+      g.innerHTML = '<circle class="hk-dolgu" r="8"/><circle class="hk-cember" r="9.5"/>';
+      parca.appendChild(g);
+      return { g: g, x: p[0], y: p[1] };
+    }) : [];
+    parca.style.transition = 'none';          // .wd-part'ın 300 ms opaklık geçişi kareleri geciktirmesin
+    parca.style.transformOrigin = '50% 50%';  // .wd-drop'un alt-orta kökeni yerine merkez
+    let bas = performance.now(), donmus = null, raf = 0;
+    const tutamak = {
+      bitir: function () {
+        cancelAnimationFrame(raf);
+        [hedef, bos].concat(halkalar.map(function (h) { return h.g; })).forEach(function (e) { e.remove(); });
+        parca.style.transform = ''; parca.style.opacity = ''; parca.style.transformOrigin = ''; parca.style.transition = '';
+        parca._hkKart = null;
+      },
+      dondur: function (t) { donmus = t == null ? null : +t; return null; }
+    };
+    function kare() {
+      if (!parca.isConnected) { tutamak.bitir(); return; }
+      const t = donmus != null ? donmus : performance.now() - bas;
+      const p = kartPoz(t, KART_2B);
+      parca.style.opacity = p.gorun ? String(Math.min(1, (t - KART_TAK.getir[0]) / 150)) : '0';
+      parca.style.transform = 'scale(' + (1 + p.y).toFixed(4) + ')';
+      hedef.setAttribute('opacity', (0.9 * p.hedef).toFixed(3));
+      bos.setAttribute('opacity', (0.9 * p.bos).toFixed(3));
+      halkalar.forEach(function (h) {
+        h.g.setAttribute('opacity', p.halka.toFixed(3));
+        h.g.setAttribute('transform', 'translate(' + h.x + ' ' + h.y + ') scale(' + p.halkaOlcek.toFixed(3) + ')');
+      });
+      if (donmus == null && t >= KART_TAK.bos[1]) { tutamak.bitir(); return; }
+      raf = requestAnimationFrame(kare);
+    }
+    parca._hkKart = tutamak;
+    kare();
+    return tutamak;
   }
 
   /* Devre kapanış anı: akımın İLK turu tek seferlik bir iz olarak
@@ -729,6 +824,9 @@ window.Hareket = (function () {
     kalemUcu: kalemUcu,
     tak: tak,
     birak: birak,
+    KART_TAK: KART_TAK,
+    kartPoz: kartPoz,
+    kartTak: kartTak,
     tik: tik,
     sutunDalgasi: sutunDalgasi,
     akimIzi: akimIzi,

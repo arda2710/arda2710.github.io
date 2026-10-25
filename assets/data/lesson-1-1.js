@@ -1,6 +1,7 @@
+/* Ders 1.1 — Deneyap Mini'nin Dahili LED'i.
+   Kimlik (numara, modül, ad, rozet adı, XP öneki, quiz/rozet anahtarı, sıradaki ders)
+   assets/js/dersler.js'te; bu dosya yalnız dersin içeriğini taşır. */
 window.LESSON_DATA_1_1 = {
-  "xpPrefix": "l11",
-  "quizStorageKey": "quiz_lesson_1_1_passed",
   "materials": {
     "icon": "icon-box",
     "items": [

@@ -120,6 +120,14 @@
     }
   }
 
+  /* Tanıtımın "Nasıl çalıştığını gör"ü SORU SORMAZ (2026-10-21, kök neden K4): panel
+     nasıl çalıştığını yerel olarak anlatır; günlük hak harcanmaz, çocuğun ağzından
+     "takıldım" balonu çıkmaz (ai-sohbet.js tanit). */
+  function tanit() {
+    balonKapat();
+    if (window.AiSohbet && AiSohbet.tanit) AiSohbet.tanit();
+  }
+
   /* ---------- DOM ---------- */
   function kur() {
     if (kok) return;
@@ -153,7 +161,8 @@
       if (balon.hidden) balonAc(false); else balonKapat();
     });
     kok.querySelector('.ai-helper-evet').addEventListener('click', function () {
-      tanitimOnayla();
+      // Tanıtım açıksa birinci düğme "Nasıl çalıştığını gör": soru değil, açıklama.
+      if (tanitimOnayla()) { tanit(); return; }
       sor();
     });
     kok.querySelector('.ai-helper-hayir').addEventListener('click', function () {

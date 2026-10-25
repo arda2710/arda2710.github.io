@@ -2,9 +2,9 @@
    fx.css — "DOPAMİN KATMANI"
    ============================================================
    Görsel geri bildirim efektlerinin stil tarafı. Mantık tarafı:
-   assets/js/fx.js (window.FX). Üç sayfada da (portal.html,
-   index.html, lesson-1-2.html) styles.css'ten SONRA yüklenir,
-   böylece renk değişkenlerini (--color-*) doğrudan kullanır.
+   assets/js/fx.js (window.FX). Her sayfada (portal ve bütün ders
+   sayfaları) styles.css'ten SONRA yüklenir, böylece renk
+   değişkenlerini (--color-*) doğrudan kullanır.
 
    Kural: bu dosya mevcut hiçbir elemanın layout'unu (width/height/
    position) değiştirmez. Sadece üst katmanlar (fixed overlay),

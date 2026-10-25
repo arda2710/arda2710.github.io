@@ -1,18 +1,23 @@
 /* ============================================================
-   DERS 1.5 / 1.6 — LED SIRASI DERSLERİ (ortak sayfa betiği)
+   LED SIRASI DERSLERİ — 1.5'ten beri derslerin ortak sayfa betiği
    ============================================================
    1.5 Kara Şimşek (dk0140) ve 1.6 Trafik Lambası (dk0150) aynı iskelet:
    birkaç LED üst blokta tek sırada, her biri kendi pininde (wiring-diagram.js
-   ledSirasi). Derse özgü her şey VERİDE (assets/data/lesson-1-5.js / 1-6.js,
-   `ders` alanı): LED'ler ve renkleri, kodun loop() deseni, rozet, sıradaki ders.
-   Sayfa yalnız kendi veri dosyasını yükler; bu betik hangisi geldiyse onu kullanır.
+   ledSirasi); sonraki dersler de (bugün 2.1, 2.2, 3.1) bu betikle açılır;
+   hangi sayfaların yüklediği HTML'lerde. Derse özgü içerik VERİDE
+   (assets/data altında dersin kendi dosyası, `ders` alanı): LED'ler ve renkleri,
+   kodun loop() deseni, rozet metinleri. Dersin KİMLİĞİ (numara, modül, ad, rozet
+   adı, XP öneki, quiz/rozet anahtarı, sıradaki ders) ders listesinden gelir
+   (dersler.js, 2026-10-19); veride yazılmaz. Sayfa yalnız kendi veri dosyasını
+   yükler; Dersler.sayfadaki() hangisi geldiyse onu bulur.
 
-   Yapı Ders 1.4'ünkiyle aynı (lesson-1-4.js): kapılar çocuğun sözüne bakar,
+   Yapı Ders 1.4'ünkiyle aynı (bkz. lesson-1-4.js): kapılar çocuğun sözüne bakar,
    SEN YAP kodu çocuk değiştirir, derinlik isteğe bağlı açılır. 1.4'ten farkı:
    devre baştan kurulur (Arda, 2026-10-05: "yeniden diz, tek sıra").
    ============================================================ */
 
 let currentStep = 1;
+let kimlik = null;       // ders listesindeki satır (dersler.js): numara, modül, anahtarlar
 let lessonData = null;
 let ders = null;
 let wiring = null;
@@ -57,26 +62,24 @@ function renderStepContent() {
   } else if (currentStep === 8) {
     LessonEngine.renderQuiz();
   } else if (currentStep === 9) {
-    const s = ders.sonraki;
+    // "Sıradaki" kartı bütün derslerde ortak (LessonPage.sonrakiKartHtml ← Dersler.sonrakiBilgi).
     area.innerHTML = `
       <div class="badge-card">
-        <img class="badge-medal" src="assets/img/rozet/ders-${ders.no.replace('.', '-')}.webp" alt="" draggable="false">
+        <img class="badge-medal" src="assets/img/rozet/ders-${kimlik.tireli}.webp" alt="" draggable="false">
         <h3 style="color: var(--color-primary);">${ders.rozet} Rozeti</h3>
         <p style="font-size: 12px; color: var(--color-text-muted); margin-top: 4px;">${ders.rozetAlt}</p>
       </div>
-      <a class="next-teaser" href="${s.href}" style="display:block; margin-top:14px; padding:14px 16px; border:2px dashed var(--color-primary); border-radius:var(--radius-md); text-decoration:none; color:inherit;">
-        <strong>${s.baslik} →</strong><br>${s.metin}
-      </a>`;
-    const anahtar = 'badge_lesson_' + ders.no.replace('.', '_');
+      ${LessonPage.sonrakiKartHtml()}`;
+    const anahtar = kimlik.rozetAnahtari;
     const firstTime = Store.get(anahtar) !== 'earned';
     Store.set(anahtar, 'earned');
     if (window.FX) {
-      FX.awardOnce(lessonData.xpPrefix + '_badge', 100, 'XP', document.querySelector('.badge-medal'));
+      FX.awardOnce(kimlik.on + '_badge', 100, 'XP', document.querySelector('.badge-medal'));
       FX.celebrate({
         emoji: '🏅',
-        nesne: 'rozet/ders-' + ders.no.replace('.', '-'),   // derse özel rozet (blender/ders-rozet.py)
+        nesne: 'rozet/ders-' + kimlik.tireli,   // derse özel rozet (blender/ders-rozet.py)
         title: ders.rozet + ' Rozeti!',
-        sub: firstTime ? ders.kutlamaAlt : 'Rozetin cebinde. Modül ' + (ders.modul || 1) + ' yolculuğun sürüyor!',
+        sub: firstTime ? ders.kutlamaAlt : 'Rozetin cebinde. Modül ' + ders.modul + ' yolculuğun sürüyor!',
         confetti: 160,
         duration: 3800
       });
@@ -136,7 +139,7 @@ function mountMainWiring() {
   heroYuksekligiAyarla();
 }
 
-/* Ölçü gerekçesi lesson-1-2.js heroYuksekligiAyarla'da. */
+/* Ölçü gerekçesi: bkz. lesson-1-2.js heroYuksekligiAyarla. */
 function heroYuksekligiAyarla() {
   const hero = document.getElementById('wiringHero');
   if (!hero) return;
@@ -273,7 +276,7 @@ function seriSahneKur() {
 /* 2026-10-08 (Arda): "2. modülden itibaren daha fazla kısmını kaldır, bilgi
    versin." Modül 2+ derslerde "Daha fazlası" katlaması yok (odak `daha`
    listeleri silinir) ve açılır kutular açık gelir. Modül 1 olduğu gibi. */
-function bilgiAcik() { return (ders.modul || 1) >= 2; }
+function bilgiAcik() { return ders.modul >= 2; }
 function dahaSuz(odak) {
   if (!bilgiAcik()) return odak;
   Object.keys(odak).forEach(function (k) { delete odak[k].daha; });
@@ -301,7 +304,7 @@ function merakKosesiHtml() {
   return acilirKutu('merakBody', 'icon-search', m.baslik, LessonEngine.merakSahneHtml(m.sahne) + `<p class="step-card-desc">${m.metin}</p>`);
 }
 
-/* ---- Adım 7: SEN YAP (görev biçimleri lesson-1-4.js ile aynı; CSS lesson-1-4.css) ---- */
+/* ---- Adım 7: SEN YAP (görev biçimleri 1.4'tekiyle aynı, bkz. lesson-1-4.js; CSS lesson-1-4.css) ---- */
 /* Kapı için: görev CEVAPLANDI mı? Gözlemde her cevap kapıyı açar — çocuk
    takıldığında da devam edebilsin ("çocuğu boğma"). */
 function gorevTamam(g) {
@@ -331,7 +334,7 @@ function gorevHtml(g, i) {
       g.secenekler.map((s, k) => `<button type="button" class="led-check-btn ${k === 0 ? 'ok' : 'no'}${secim === s ? ' selected' : ''}" onclick="gorevGozlem('${g.id}', ${k})">${s}</button>`).join('') +
       `</div><div class="l14-geri" id="geri-${g.id}" aria-live="polite"></div>`;
   } else if (g.tip === 'sayi') {
-    // Soru görevden ayrı satırda, ipucu sorunun altında (lesson-1-4.js'teki gerekçe).
+    // Soru görevden ayrı satırda, ipucu sorunun altında (gerekçe: bkz. lesson-1-4.js).
     eylem = `<div class="l14-sayi">
         <label class="l14-soru" for="sayi-${g.id}">${g.soru}</label>
         <input type="number" min="0" max="99" inputmode="numeric" id="sayi-${g.id}"${bitti ? ` value="${g.cevap}" disabled` : ''}
@@ -366,7 +369,7 @@ function gorevBitti(id, el) {
   const li = document.getElementById('gorev-' + id);
   if (li) li.classList.add('is-done');
   if (window.FX && li) {
-    try { FX.awardOnce(lessonData.xpPrefix + '_senyap_' + id, 10, 'XP', el || li); } catch (e) {}
+    try { FX.awardOnce(kimlik.on + '_senyap_' + id, 10, 'XP', el || li); } catch (e) {}
     if (senYapTamam()) { try { FX.sound('unlock'); } catch (e) {} }
   }
   LessonEngine.refreshGates();
@@ -481,14 +484,19 @@ function basaDon() {
 }
 
 (function initDersSira() {
-  lessonData = window.LESSON_DATA_3_1 || window.LESSON_DATA_2_2 || window.LESSON_DATA_2_1 || window.LESSON_DATA_1_6 || window.LESSON_DATA_1_5;
-  ders = lessonData.ders;
+  /* Kimlik ders listesinden, içerik veriden. Veri dosyası bu betikten önce
+     yüklendi; sayfadaki() yüklü veriden (yoksa adresten) dersi bulur.
+     `ders` = verideki içerik + listeden numara/modül/ad/rozet adı. */
+  kimlik = Dersler.sayfadaki();
+  lessonData = Dersler.veri(kimlik);
+  ders = Object.assign({}, lessonData.ders, { no: kimlik.no, modul: kimlik.modul, ad: kimlik.ad, rozet: kimlik.rozet });
+  const sonraki = Dersler.sonrakiBilgi(kimlik);   // son derste portala döner
 
   const usb = () => UsbLink.connected() || UsbLink.gateMessage();
 
   LessonEngine.init({
-    nextLesson: { href: ders.sonraki.href, label: ders.sonraki.label },
-    xpPrefix: lessonData.xpPrefix,
+    nextLesson: { href: sonraki.href, label: sonraki.label },
+    xpPrefix: kimlik.on,
     ledSirasi: ders.ledSirasi,   // Koda Tıkla kart sahnesi LED rengini buradan alır
     // "Olmadı" hata sahneleri: modülde LED/direnç hazır (1.6, 2.2) → devre hataları yok.
     hataSahneleri: (ders.trafikModulu ? [] : ['reversed', 'short', 'noresistor']).concat(ders.seriSahne ? ['baud'] : []),
@@ -497,7 +505,7 @@ function basaDon() {
       if (enIleri > 3) { UsbLink.geriYukle(); if (wiring) wiring.setStep(wiring.stepCount() - 1); }
       if (enIleri > 4) yuklemeUygulandi = true;
     },
-    quizStorageKey: lessonData.quizStorageKey,
+    quizStorageKey: kimlik.quizAnahtari,   // cevap hash'lerinin tuzu da bu
     materials: lessonData.materials,
     ctlLines: lessonData.ctlLines,
     stepsData: lessonData.stepsData,

@@ -5,18 +5,13 @@
    Devre: LED D9'da, 1.5/1.6'nın standart düzeni (kısa bacak → 220 ohm → − rayı → GND).
    Buton orta kanalın üstünde (sütun 23/25), bir ucu 3V3'e, öbür ucu D10'a ve 10K pull-down
    direnciyle − rayına (wiring-diagram.js buton düzeni). dk §4 ile aynı zincir; GND'ye giden
-   iki direnç kartın tek GND kablosunu − rayı üzerinden paylaşır. */
+   iki direnç kartın tek GND kablosunu − rayı üzerinden paylaşır.
+   Kimlik (numara, modül, ad, rozet adı, XP öneki, quiz/rozet anahtarı, sıradaki ders)
+   assets/js/dersler.js'te; bu dosya yalnız dersin içeriğini taşır. */
 window.LESSON_DATA_3_1 = {
-  "xpPrefix": "l31",
-  "quizStorageKey": "quiz_lesson_3_1_passed",
   "ders": {
-    "no": "3.1",
-    "modul": 3,
-    "ad": "Butona Basınca LED Yansın",
-    "rozet": "Dokuzuncu Kıvılcım",
     "rozetAlt": "Deneyap Atölyem - Buton dersini başarıyla tamamladın! Kartın artık seni dinliyor.",
     "kutlamaAlt": "Ders 3.1 tamamlandı: kart ilk kez dışarıdan bilgi okudu!",
-    "sonraki": { "href": "portal.html#modul3", "label": "Müfredata dön", "baslik": "Modül 3 sürüyor", "metin": "Kartın artık butonu dinliyor. Sıradaki derslerde iki buton, sayaç ve daha fazlası gelecek." },
     "buton": true,
     "ledSirasi": [
       { "pin": "D9", "renk": { "kapali": "#7A2A24", "yanik": "#FF3B26", "isik": "#FF5A45" } }

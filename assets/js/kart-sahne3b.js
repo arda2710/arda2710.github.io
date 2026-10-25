@@ -364,9 +364,13 @@ window.KartSahne3B = (function () {
     ekranIsik.position.copy(laptop.localToWorld(ekranMerkez.clone().add(V(0, -0.05, 0.45))));
 
     // ---- Type-C fiş + kablo + veri topları ----
+    // Fişin kendi yerelindeki kutusu (glb Box3): max.x metal kabuğun ucu (fis_olcu.py dil 34.25), asılı fişin metali
+    // ağzın dışında mı (bilgi().metalDisari); kutu test kancası kabloCevre'de.
+    var fk = new THREE.Box3().setFromObject(M.fis), fisUcX = fk.max.x;
     var fis = golgeli(M.fis); fis.rotation.y = -Math.PI / 2; sahne.add(fis);   // dil +x → +z (sokete)
     var SOKET_Y = KART_Y + 0.0325;
     var agiz = V(USB[0] * S, SOKET_Y - 0.06, USB[1] * S);
+    var KABLO_R = 0.022;   // USB kablosunun yarıçapı (dünya birimi; test kancası kabloCevre de verir)
     var kabloMat = new THREE.MeshStandardMaterial({ color: 0xE9ECEF, roughness: 0.45 });
     var kablo = null, kabloEgri = null, kabloSon = '';
     var veriMat = new THREE.MeshBasicMaterial({ color: 0x4DA3FF, toneMapped: false });
@@ -379,8 +383,11 @@ window.KartSahne3B = (function () {
       m.castShadow = true; m.receiveShadow = true; m.userData.egri = e;
       return m;
     }
-    function kabloKur(arka) {
-      var port = portBul();
+    /* arka ve laptopun portu İNİŞSİZ (oturmuş) konumdan: laptop, fiş ve kablo birlikte iner (kare(): kablo.position.y =
+       inis). 2026-10-21 (T5 incelemesi I-2 örneklemesi): eskiden eğri inerken her karede yüksek uçlarla yeniden kuruluyordu,
+       masadaki ara noktalar yerinde kaldığı için kablo masanın altına (en çok 0.024) ve fişin boynunun dibine dalıyordu. */
+    function kabloKur(arka, inis) {
+      var port = portBul(); port.y -= inis;
       var anahtar = [port.y, arka.x, arka.y, arka.z].map(function (v) { return v.toFixed(3); }).join();
       if (anahtar === kabloSon) return;
       kabloSon = anahtar;
@@ -388,7 +395,7 @@ window.KartSahne3B = (function () {
       // Laptopun karta bakan yanındaki fişten çıkar, masaya iner, kavisle fişin arkasına (−z) dolanır.
       var cik = port.clone().addScaledVector(kabloYon, 0.16).setY(Math.max(0.025, port.y - 0.02));
       kablo = tup([port, cik, V((cik.x + arka.x) / 2 + 0.1, 0.025, Math.min(cik.z, arka.z - 0.4) - 0.15),
-                   V(arka.x + 0.25, 0.03, arka.z - 0.4), V(arka.x, Math.max(0.04, arka.y * 0.6), arka.z - 0.12), arka], 0.022, kabloMat);
+                   V(arka.x + 0.25, 0.03, arka.z - 0.4), V(arka.x, Math.max(0.04, arka.y * 0.6), arka.z - 0.12), arka], KABLO_R, kabloMat);
       kabloEgri = kablo.userData.egri;
       sahne.add(kablo);
     }
@@ -483,25 +490,38 @@ window.KartSahne3B = (function () {
       var erken = adimNo > 0 && adimNo < 3 && !document.body.dataset.kabloGoruldu;
       var lapGorun = (hazirlik || bagli) && !erken;
 
-      // Laptop + kablo + fiş: hazırlıkta yukarıdan iner, oturur.
+      // Laptop + kablo + fiş: hazırlıkta yukarıdan iner, oturur. outBack (yay) hedefi aşar; aşma masanın altına değil
+      // yukarı sekme olur (Math.abs). 2026-10-21 (T5-D incelemesi I-R3): eskiden laptop, fiş ve onlarla tek parça inen kablo
+      // ≈ 0.36 sn masanın 0.164'e kadar ALTINA iniyordu. Test: test-hareket.mjs "inişte laptop ve fiş ... sekmiyor".
       if (lapGorun !== durum.gorun) { durum.gorun = lapGorun; durum.gorunBas = z; }
       var t = Math.min(1, (z - durum.gorunBas) / 650);
-      var inis = lapGorun ? (1 - yay(t)) * 1.2 : 0;
+      var inis = lapGorun ? Math.abs(1 - yay(t)) * 1.2 : 0;
       laptop.visible = lapGorun; laptop.position.y = LAP.y + inis;
       fis.visible = lapGorun;
       // Fiş: hazırlıkta soketin üstünde asılı, takılınca yerine kayar (0.7 sn).
       durum.fisT += ((bagli ? 1 : 0) - durum.fisT) * 0.12;
       var ft = durum.fisT;
       // Asılıyken soketin hemen üstünde ve önünde: yüksek tutunca perspektifte laptopun önüne düşüyordu.
-      fis.position.set(agiz.x, agiz.y + (1 - ft) * 0.13 + inis, agiz.z - 0.02 + (1 - ft) * 0.05);
+      // 2026-10-20 gerçek Type-C: metal kabuk fişin önünde (+z, sokete doğru) 0.3425 uzanıyor; eski +0.03 payında metal
+      // soketin üstünde duruyor, fiş takılı gibi görünüyordu. −0.60 (sahne3b.js çekik fişle aynı): metalin ucu ağızdan
+      // ≈ 26 birim dışarıda, aradaki boşluk ve soketin ağzı tepeden görünür (−0.36'da uç perspektifte tam ağzın üstüne,
+      // −0.50'de 1.1 kurulum kamerasında ağzın kenarına biniyordu).
+      fis.position.set(agiz.x, agiz.y + (1 - ft) * 0.13 + inis, agiz.z - (1 - ft) * 0.60);   // takılıyken gövde yüzü ağızda (sahne3b ile aynı)
+      // Test kancası: takılıyken gövdenin ön yüzü (yerel x = 0) merkezinin ağız merkezine uzaklığı (SVG birimi, bilgi().fisUc).
+      fis.updateMatrixWorld();
+      durum.fisUc = ft > 0.99 ? fis.localToWorld(V(0, 0.06, 0)).distanceTo(V(agiz.x, SOKET_Y, agiz.z)) / S : null;
+      // Test kancası: metal kabuğun ucunun ağız düzleminden dışarı uzaklığı (SVG birimi; + dışarıda, takılıyken ≈ −34.25).
+      durum.metalDisari = lapGorun ? (agiz.z - fis.localToWorld(V(fisUcX, 0.06, 0)).z) / S : null;
+      durum.inis = inis;
       if (lapGorun) {
-        var arka = fis.position.clone().add(V(0, 0.06, -0.62));   // fişin kablo çıkışı (yerel -x → -z; boyun ucu 64 birim)
-        kabloKur(arka);
-        kablo.visible = true; kablo.position.y = 0;
+        // Fişin kablo çıkışı (yerel -x → -z; boyun ucu 54 birim, fis_olcu.py), inişsiz: kablo kabloKur'da inişsiz kurulur.
+        var arka = fis.position.clone().add(V(0, 0.06 - inis, -0.52));
+        kabloKur(arka, inis);
+        kablo.visible = true; kablo.position.y = inis;
       } else if (kablo) kablo.visible = false;
       veri.forEach(function (v, i) {
         v.visible = lapGorun && bagli && !!kabloEgri && ft > 0.95;
-        if (v.visible) v.position.copy(kabloEgri.getPointAt(dongu(z / 1400 + i / 3)));
+        if (v.visible) { v.position.copy(kabloEgri.getPointAt(dongu(z / 1400 + i / 3))); v.position.y += inis; }
       });
 
       // Dahili LED: SVG'deki ışıma katmanının o anki saydamlığı (ritim script.js'ten).
@@ -551,10 +571,29 @@ window.KartSahne3B = (function () {
       kurulu = null;
     }
     return { kutu: kutu, yoket: yoket, renderer: renderer, hazir: false,
-      kamera: kamera, hareket: hareket, durum: durum };
+      kamera: kamera, hareket: hareket, durum: durum,
+      // Test kancası (sahne3b.js ile aynı biçim): USB kablosundan n nokta, dünya, düz [x, y, z, …] (4 hane).
+      kabloNoktalari: function (n) {
+        if (!kabloEgri || !kablo || !kablo.visible) return [];
+        var a = [];
+        kabloEgri.getSpacedPoints(Math.max(1, n - 1)).forEach(function (v) { a.push(+v.x.toFixed(4), +(v.y + kablo.position.y).toFixed(4), +v.z.toFixed(4)); });
+        return a;
+      },
+      // Test kancası: laptopun (glb yereli) ve fişin TERS dünya matrisleri, fişin yerel kutusu (SVG birimi), kablo
+      // yarıçapı, masa yüksekliği (bu sahnede masa y = 0). Biçim sahne3b.js kabloCevre ile aynı.
+      kabloCevre: function () {
+        var ters = function (o) {
+          o.updateMatrixWorld(true);
+          return o.matrixWorld.clone().invert().elements.map(function (v) { return +v.toFixed(6); });
+        };
+        laptop.updateMatrixWorld(true);
+        return { laptop: ters(M.laptop), fis: ters(fis), r: KABLO_R, masaY: 0,
+          fisKutu: [fk.min.x, fk.min.y, fk.min.z, fk.max.x, fk.max.y, fk.max.z].map(function (v) { return +(v / S).toFixed(2); }) };
+      } };
   }
 
-  /* Kart script.js / lesson-1-3.js içinde DOMContentLoaded'da enjekte ediliyor; sonrasında kur. */
+  /* Kartı (#layer-kart) dersin sayfa betiği enjekte ediyor (Ders 1.1'de script.js,
+     ötekilerde dersin kendi betiği ya da ortak ders-sira.js); sonrasında kur. */
   function baslat() {
     var kutu = document.getElementById('simulationBox');
     if (!(kutu && document.getElementById('layer-kart') && kur(kutu))) bekleBitti();
@@ -574,10 +613,18 @@ window.KartSahne3B = (function () {
 
   /* bilgi(): test için — kurulu mu, son karede kaç üçgen, hareket açık mı, kamera açısı. */
   return { kur: kur, get kurulu() { return !!(kurulu && kurulu.renderer); },
+    // Test kancaları: kablo noktaları (dünya) ve çevresindeki parçaların ters matrisleri (sahne3b.js ile aynı).
+    kabloNoktalari: function (n) { return kurulu && kurulu.renderer ? kurulu.kabloNoktalari(n) : []; },
+    kabloCevre: function () { return kurulu && kurulu.renderer ? kurulu.kabloCevre() : null; },
     bilgi: function () {
       if (!kurulu || !kurulu.renderer) return null;
+      var d = kurulu.durum;
       return { ucgen: kurulu.renderer.info.render.triangles, cagri: kurulu.renderer.info.render.calls,
+        kare: kurulu.renderer.info.render.frame,   // çizilen kare sayacı (test: "her karede")
         hareket: kurulu.hareket.acik, yon: +kurulu.hareket.yon.toFixed(3), egim: +kurulu.hareket.egim.toFixed(3),
-        led: +(kurulu.durum.led || 0).toFixed(2), ledRenk: kurulu.durum.ledRenk };
+        led: +(d.led || 0).toFixed(2), ledRenk: d.ledRenk,
+        fisUc: d.fisUc == null ? null : +d.fisUc.toFixed(2),
+        metalDisari: d.metalDisari == null ? null : +d.metalDisari.toFixed(2),   // + : metalin ucu ağzın dışında
+        inis: +(d.inis || 0).toFixed(3) };   // laptop + fiş + kablo inişi (0: oturmuş)
     } };
 })();

@@ -20,6 +20,7 @@
    ============================================================ */
 
 let currentStep = 1;
+let kimlik = null;       // ders listesindeki satır (dersler.js): XP öneki, rozet/quiz anahtarı, sıra
 let lessonData = null;
 let wiring = null;
 
@@ -62,24 +63,23 @@ function renderStepContent() {
   } else if (currentStep === 8) {
     LessonEngine.renderQuiz();
   } else if (currentStep === 9) {
+    // Rozet adı, anahtarı ve "Sıradaki" kartı ders listesinden (dersler.js);
+    // kart bütün derslerde ortak (LessonPage.sonrakiKartHtml ← Dersler.sonrakiBilgi).
     area.innerHTML = `
       <div class="badge-card">
         <img class="badge-medal" src="assets/img/rozet/ders-1-4.webp" alt="" draggable="false">
-        <h3 style="color: var(--color-primary);">Dördüncü Kıvılcım Rozeti</h3>
+        <h3 style="color: var(--color-primary);">${kimlik.rozet} Rozeti</h3>
         <p style="font-size: 12px; color: var(--color-text-muted); margin-top: 4px;">Deneyap Atölyem - İki LED dersini başarıyla tamamladın!</p>
       </div>
-      <a class="next-teaser" href="lesson-1-5.html" style="display:block; margin-top:14px; padding:14px 16px; border:2px dashed var(--color-primary); border-radius:var(--radius-md); text-decoration:none; color:inherit;">
-        <strong>Sıradaki: Ders 1.5 — Kara Şimşek →</strong><br>
-        Dört LED arasında gidip gelen bir ışık.
-      </a>`;
-    const firstTime = Store.get('badge_lesson_1_4') !== 'earned';
-    Store.set('badge_lesson_1_4', 'earned');
+      ${LessonPage.sonrakiKartHtml()}`;
+    const firstTime = Store.get(kimlik.rozetAnahtari) !== 'earned';
+    Store.set(kimlik.rozetAnahtari, 'earned');
     if (window.FX) {
-      FX.awardOnce('l14_badge', 100, 'XP', document.querySelector('.badge-medal'));
+      FX.awardOnce(kimlik.on + '_badge', 100, 'XP', document.querySelector('.badge-medal'));
       FX.celebrate({
         emoji: '🏅',
         nesne: 'rozet/ders-1-4',   // derse özel rozet (blender/ders-rozet.py)
-        title: 'Dördüncü Kıvılcım Rozeti!',
+        title: kimlik.rozet + ' Rozeti!',
         sub: firstTime
           ? 'Ders 1.4 tamamlandı — iki LED, iki isim, zıt durum!'
           : 'Rozetin cebinde. Modül 1 yolculuğun sürüyor!',
@@ -143,7 +143,7 @@ function mountMainWiring() {
   heroYuksekligiAyarla();
 }
 
-/* Ölçü gerekçesi lesson-1-2.js heroYuksekligiAyarla'da. */
+/* Ölçü gerekçesi: bkz. lesson-1-2.js heroYuksekligiAyarla. */
 function heroYuksekligiAyarla() {
   const hero = document.getElementById('wiringHero');
   if (!hero) return;
@@ -300,7 +300,7 @@ function gorevBitti(id, el) {
   const li = document.getElementById('gorev-' + id);
   if (li) li.classList.add('is-done');
   if (window.FX && li) {
-    try { FX.awardOnce('l14_senyap_' + id, 10, 'XP', el || li); } catch (e) {}
+    try { FX.awardOnce(kimlik.on + '_senyap_' + id, 10, 'XP', el || li); } catch (e) {}
     if (senYapTamam()) { try { FX.sound('unlock'); } catch (e) {} }
   }
   LessonEngine.refreshGates();
@@ -405,6 +405,11 @@ function basaDon() {
 }
 
 (function initLesson14() {
+  /* Dersin kimliği (XP öneki, quiz/rozet anahtarı, sıradaki ders) ders
+     listesinden (dersler.js), veride yazılmaz. Veri dosyası bu betikten önce
+     yüklendi; Dersler.sayfadaki() onu bulur. */
+  kimlik = Dersler.sayfadaki();
+  const sonraki = Dersler.sonrakiBilgi(kimlik);
   lessonData = window.LESSON_DATA_1_4;
 
   const usb = () => UsbLink.connected() || UsbLink.gateMessage();
@@ -414,14 +419,15 @@ function basaDon() {
      Eskiden kod bir kez kopyalandıysa (kalıcı XP kaydı) bu adım atlanıyor,
      odak doğrudan Yükledim'e atlıyordu; dersi tekrar eden bunu görüyordu. */
   LessonEngine.init({
-    nextLesson: { href: 'lesson-1-5.html', label: "Sıradaki derse geç: Ders 1.5" },
-    xpPrefix: lessonData.xpPrefix,
+    // Son adımda İleri → sıradaki ders (lesson-engine.js changeStep).
+    nextLesson: { href: sonraki.href, label: sonraki.label },
+    xpPrefix: kimlik.on,
     /* Kaldığın yerden devam (lesson-engine devam_v1): geçilen adımların sahnesi geri gelir. */
     devamHazirla: function (enIleri) {
       if (enIleri > 3) { UsbLink.geriYukle(); if (wiring) wiring.setStep(WiringDiagram.STEP_COUNT - 1); }
       if (enIleri > 4) yuklemeUygulandi = true;
     },
-    quizStorageKey: lessonData.quizStorageKey,
+    quizStorageKey: kimlik.quizAnahtari,   // cevap hash'lerinin tuzu da bu
     materials: lessonData.materials,
     ctlLines: lessonData.ctlLines,
     hataSahneleri: ['reversed', 'short', 'noresistor'],   // "olmadı" deyince hata kartları

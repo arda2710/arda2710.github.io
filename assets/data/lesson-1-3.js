@@ -4,10 +4,10 @@
    Numara Portal-Ders-Haritasi.md'den. Devre Ders 1.2 ile birebir aynı, bu
    yüzden wiringSteps/wiringGuide 1.2'nin DOĞRULANMIŞ metninden geliyor:
    ders.md §4 "kart üzerinde D5 yazan pin" diyor, oysa kartta o pinin yanında
-   MI yazıyor (resmi pin diyagramı, 1.2'de ölçüldü) — Özgür'e soruldu. */
+   MI yazıyor (resmi pin diyagramı, 1.2'de ölçüldü) — Özgür'e soruldu.
+   Kimlik (numara, modül, ad, rozet adı, XP öneki, quiz/rozet anahtarı, sıradaki ders)
+   assets/js/dersler.js'te; bu dosya yalnız dersin içeriğini taşır. */
 window.LESSON_DATA_1_3 = {
-  "xpPrefix": "l13",
-  "quizStorageKey": "quiz_lesson_1_3_passed",
   "materials": {
     "icon": "icon-box",
     "items": [

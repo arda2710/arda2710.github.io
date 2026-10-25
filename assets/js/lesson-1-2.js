@@ -11,6 +11,7 @@
    ============================================================ */
 
 let currentStep = 1;
+let kimlik = null;   // ders listesindeki satır (dersler.js): XP öneki, rozet/quiz anahtarı, sıra
 let lessonData = null;
 let wiring = null;   // sol paneldeki etkileşimli devre şeması
 
@@ -88,25 +89,24 @@ function renderStepContent() {
         <div class="callout"><svg class="icon callout-icon"><use href="#icon-brain"/></svg><span>Hazır olduğunda <strong>İleri</strong> butonuyla rozetini almaya geç.</span></div>
       </div>`;
   } else if (currentStep === 9) {
+    // Rozet adı, anahtarı ve "Sıradaki" kartı ders listesinden (dersler.js);
+    // kart bütün derslerde ortak (LessonPage.sonrakiKartHtml ← Dersler.sonrakiBilgi).
     interactiveArea.innerHTML = `
       <div class="badge-card">
         <img class="badge-medal" src="assets/img/rozet/ders-1-2.webp" alt="" draggable="false">
-        <h3 style="color: var(--color-primary);">İkinci Kıvılcım Rozeti</h3>
+        <h3 style="color: var(--color-primary);">${kimlik.rozet} Rozeti</h3>
         <p style="font-size: 12px; color: var(--color-text-muted); margin-top: 4px;">Deneyap Atölyem - Harici LED Devresi Modülünü Başarıyla Tamamladın!</p>
       </div>
-      <a class="next-teaser" href="lesson-1-3.html" style="display:block; margin-top:14px; padding:14px 16px; border:2px dashed var(--color-primary); border-radius:var(--radius-md); text-decoration:none; color:inherit;">
-        <strong>▶ Sıradaki: Ders 1.3 — LED'i Hızlandır</strong><br>
-        Devren aynen kalıyor. LED'i hızlandırıp söndüğünü artık göremediğin hızı bulacaksın.
-      </a>`;
-    const firstTime = Store.get('badge_lesson_1_2') !== 'earned';
-    Store.set('badge_lesson_1_2', 'earned');
+      ${LessonPage.sonrakiKartHtml()}`;
+    const firstTime = Store.get(kimlik.rozetAnahtari) !== 'earned';
+    Store.set(kimlik.rozetAnahtari, 'earned');
 
     if (window.FX) {
-      FX.awardOnce('l12_badge', 100, 'XP', document.querySelector('.badge-medal'));
+      FX.awardOnce(kimlik.on + '_badge', 100, 'XP', document.querySelector('.badge-medal'));
       FX.celebrate({
         emoji: '🏅',
         nesne: 'rozet/ders-1-2',   // derse özel rozet (blender/ders-rozet.py)
-        title: 'İkinci Kıvılcım Rozeti!',
+        title: kimlik.rozet + ' Rozeti!',
         sub: firstTime
           ? 'Ders 1.2 tamamlandı — kendi devreni kurdun ve çalıştırdın!'
           : 'Rozetin cebinde. Modül 1 yolculuğun sürüyor!',
@@ -585,6 +585,11 @@ function basaDon() {
 // (fetch() DEĞİL — dosyayı sunucusuz, çift tıklayıp file:// ile açınca da
 // çalışsın istiyoruz; fetch() file:// altında sessizce başarısız olur).
 (function initLesson12() {
+  /* Dersin kimliği (XP öneki, quiz/rozet anahtarı, sıradaki ders) ders
+     listesinden (dersler.js), veride yazılmaz. Veri dosyası bu betikten önce
+     yüklendi; Dersler.sayfadaki() onu bulur. */
+  kimlik = Dersler.sayfadaki();
+  const sonraki = Dersler.sonrakiBilgi(kimlik);
   lessonData = window.LESSON_DATA_1_2;
 
   /* Adım 4'te sayfa ÖNCE "Kodu Kopyala"ya, kopyalanınca "Yükledim"e gider —
@@ -593,15 +598,15 @@ function basaDon() {
      odak doğrudan Yükledim'e atlıyordu; dersi tekrar eden bunu görüyordu. */
   LessonEngine.init({
     // Son adımda İleri → sıradaki ders (lesson-engine.js changeStep).
-    nextLesson: { href: 'lesson-1-3.html', label: "Sıradaki derse geç: Ders 1.3" },
-    xpPrefix: lessonData.xpPrefix,
+    nextLesson: { href: sonraki.href, label: sonraki.label },
+    xpPrefix: kimlik.on,
     /* Kaldığın yerden devam (lesson-engine devam_v1): önceki oturumda geçilen
        adımların sahnesi geri kurulur — kablo takılı, devre kurulu, kod yüklü. */
     devamHazirla: function (enIleri) {
       if (enIleri > 3) UsbLink.geriYukle();
       if (enIleri > 4) { if (wiring) wiring.setStep(WiringDiagram.STEP_COUNT - 1); yuklemeUygulandi = true; }
     },
-    quizStorageKey: lessonData.quizStorageKey,
+    quizStorageKey: kimlik.quizAnahtari,   // cevap hash'lerinin tuzu da bu
     materials: lessonData.materials,
     ctlLines: lessonData.ctlLines,
     hataSahneleri: ['reversed', 'short', 'noresistor', 'wrongpin'],   // "olmadı" deyince hata kartları

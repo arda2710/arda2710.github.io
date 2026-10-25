@@ -7,10 +7,10 @@
    atlama kutlaması ve Web Audio ile sentezlenen kısa sesler.
 
    Neden ayrı ve ortak bir dosya?
-   - index.html (Ders 1.1), lesson-1-2.html (Ders 1.2) ve
-     portal.html üçü de aynı efekt setini kullanıyor. Efektler
+   - Bütün ders sayfaları (Ders 1.1 = index.html) ve portal.html
+     aynı efekt setini kullanıyor. Efektler
      her sayfaya kopyalansaydı mevcut kod tekrarı borcu daha da
-     büyürdü; tek modül üç sayfada da paylaşılıyor.
+     büyürdü; tek modül bütün sayfalarda paylaşılıyor.
    - Ses dosyası YOK: bütün sesler Web Audio API ile anlık
      sentezleniyor (0 KB indirme, gecikme yok, telifsiz).
 

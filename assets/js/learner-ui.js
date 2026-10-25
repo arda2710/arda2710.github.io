@@ -7,10 +7,11 @@
 
    1. window.LearnerUI.requireAccount() — hesabı olmayan çocuğa
       KİLİTLİ giriş ekranı açar: ✕ yok, Esc yok, dışarı tık yok.
-      Üç sayfada da çağrılır; "hesabı olmayan erişemez" kuralı
-      bir uyarı metni değil, arayüz kısıtıdır.
+      Her sayfada (portal ve bütün ders sayfaları) çağrılır;
+      "hesabı olmayan erişemez" kuralı bir uyarı metni değil,
+      arayüz kısıtıdır.
 
-   2. window.LearnerUI.mountBadge() — her üç sayfada da otomatik
+   2. window.LearnerUI.mountBadge() — her sayfada otomatik
       kendini ekler (fx.js'in HUD'u gibi). Oturum varsa öğrencinin
       adını ve kullanıcı adını gösterir.
 
@@ -19,9 +20,10 @@
    kullanıyor; akış ve alanlar aynı, yalnızca sözcükler değişir.
 
    Bağımlılıklar: window.Learner (learner.js), window.FX (fx.js,
-   ses/kutlama için), varsa window.LessonEngine (index.html ve
-   lesson-1-2.html'de kopyalama toast'ı için — portal.html'de yok,
-   o yüzden burada KENDİ pano yedek zinciri de var).
+   ses/kutlama için), window.Dersler (dersler.js, ilk derse yönlendirme
+   için), varsa window.LessonEngine (ders sayfalarında kopyalama toast'ı
+   için — portal.html'de yok, o yüzden burada KENDİ pano yedek zinciri
+   de var).
    ============================================================ */
 
 (function () {
@@ -126,8 +128,8 @@
   }
 
   // ============================================================
-  // PANO KOPYALAMA — LessonEngine varsa onu kullan (index.html,
-  // lesson-1-2.html), yoksa (portal.html) aynı yedek zinciri burada
+  // PANO KOPYALAMA — LessonEngine varsa onu kullan (ders sayfaları),
+  // yoksa (portal.html) aynı yedek zinciri burada
   // tekrar kurulur: clipboard API -> gizli textarea -> prompt().
   // navigator.clipboard hiçbir yerde DOĞRUDAN çağrılmıyor.
   // ============================================================
@@ -218,6 +220,9 @@
            diye kalmasın, ne olduğunu bilsin. */
         if (code === 'cok-deneme') return 'Bu hesapta çok fazla yanlış deneme oldu, bir süre kilitli. Biraz sonra tekrar dene.';
         if (body && body.message) return body.message;
+        /* Yönetici dondurdu (2026-10-24): sunucu bunu şifre DOĞRULANDIKTAN sonra
+           söyler, yani hangi adın var olduğu sızmaz. */
+        if (code === 'hesap-donduruldu') return 'Bu hesap donduruldu.';
         if (code === 'kullanici-adi-dolu') return 'Bu kullanıcı adı kullanılıyor.';
         if (code === 'hatali-giris') return 'Kullanıcı adı ya da şifre yanlış.';
         if (code === 'hatali-kurtarma') return 'Kullanıcı adı ya da kurtarma kelimesi yanlış.';
@@ -273,8 +278,29 @@
 
   var bodyStyle = null;
 
+  /* Kapı açılırken AI paneli ve robotun balonu kapanır (2026-10-21, yan bulgu): panel
+     açıkken oturum biterse (learner.js expire) kapı onun ÜSTÜNE açılıyor, son AI cevabı
+     karartmanın altında görünür kalıyordu; çocuk bunu "giriş ekranında AI'nın cevabı"
+     diye görebiliyordu. Paneli kapatmak yoldaki isteği de iptal eder ve hata balonu
+     bırakmaz. Kapıdan ÖNCE çağrılır: odak gizlenecek panele değil, paneli açan öğeye
+     döner, kapı kapanınca da oraya. AI betikleri yüklenmemişse sessiz. */
+  function aiKapat() {
+    try {
+      if (window.AiSohbet && window.AiSohbet.acik) window.AiSohbet.kapat();
+      if (window.AiHelper && window.AiHelper.acik) window.AiHelper.kapat();
+    } catch (e) { /* yardımcı yoksa sorun değil */ }
+  }
+
+  /* Yönetici paneli de kapanır (2026-10-24): kapıdan (z 2000) yüksekte duruyor
+     (z 9250); panel açıkken oturum biterse giriş ekranı onun ALTINDA kalırdı. */
+  function yoneticiKapat() {
+    try { if (window.Yonetici && window.Yonetici.acik) window.Yonetici.kapat(); } catch (e) { /* panel yoksa sorun değil */ }
+  }
+
   function ensureGate() {
     if (gateEl) return gateEl;
+    aiKapat();
+    yoneticiKapat();
     gateEl = document.createElement('div');
     gateEl.className = 'learner-gate';
     gateEl.setAttribute('role', 'dialog');
@@ -341,6 +367,7 @@
        anlamı yok, çocuğa iki ayrı kapı varmış gibi duruyor. */
     document.body.classList.toggle('learner-gate-locked', lockedScreen);
     gate.innerHTML = '<div class="learner-gate-card">' +
+      '<div class="learner-gate-serit" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
       (lockedScreen ? '' : '<button type="button" class="learner-gate-close" aria-label="Kapat">✕</button>') +
       html +
       '</div>';
@@ -421,6 +448,10 @@
      hiç ders yapmamış çocuğa da göç sorusu sorulur. */
   function yerelIlerlemeVar() {
     if (!window.Store) return false;
+    /* Oturum hesap silindiği ya da dondurulduğu için bittiyse cihazdaki
+       ilerleme o hesabındır: yeni hesaba sorulmaz, yeni hesap temiz başlar
+       (learner.js TASINMAZ_KEY, 2026-10-24 inceleme bulgusu). */
+    if (window.Learner && typeof window.Learner.yerelTasinabilir === 'function' && !window.Learner.yerelTasinabilir()) return false;
     var snap = window.Store.snapshot();
     for (var k in snap) {
       if (!Object.prototype.hasOwnProperty.call(snap, k)) continue;
@@ -472,11 +503,19 @@
   // ---------- Ekran 1: Ad + yaş ----------
   /* Bu ekranda "kutu"/"hesap" sözcüğü GEÇMEZ: seviye henüz bilinmiyor
      (yaş bu ekranda soruluyor). Açıklama kutusu ikisine de uyan bir
-     dille yazıldı, doğru sözcük ikinci ekrandan itibaren geliyor. */
-  function renderStart() {
+     dille yazıldı, doğru sözcük ikinci ekrandan itibaren geliyor.
+     secenek.not (2026-10-24): ekranın neden açıldığı, ör. hesap silindi
+     (renderLogin). HTML olarak yazılır: yalnız bu dosyadaki SABİT metin
+     verilir, sunucudan ya da çocuktan gelen hiçbir şey değil. Düğme
+     dinleyicisi olarak da çağrılır, o zaman gelen tıklama olayıdır ve
+     notu yoktur. */
+  function renderStart(secenek) {
+    var not = (secenek && typeof secenek.not === 'string') ? secenek.not : '';
     var html =
-      '<span class="learner-gate-eyebrow">Deneyap Atölyem</span>' +
+      /* Logo ikonu: giriş gösterisinin büyük logosu buraya uçar. */
+      '<span class="learner-gate-eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M13 7 8 13h4l-1 4 5-6h-4l1-4Z" fill="currentColor"/></svg>Deneyap Atölyem</span>' +
       '<h2 class="learner-gate-title" id="learnerGateTitle">Başlayalım</h2>' +
+      (not ? '<p class="learner-gate-sub learner-gate-biten">' + not + '</p>' : '') +
       '<div class="learner-gate-what">' +
         '<span class="learner-gate-what-icon">🎒</span>' +
         '<p class="learner-gate-what-text">' +
@@ -683,15 +722,20 @@
     });
   }
 
-  /* Hesap değişince Ders 1.2/1.3'te kalınmaz: yeni (ya da 1.1'i bitirmemiş)
-     çocuk Ders 1.1'den başlar. Arda (2026-09-23): "sıfır ilerlemeli
-     hesap ders 1.1'de başlaması lazım". Portal 1.2'yi kilitlemiyor, o
-     yüzden bu yalnızca HESAP DEĞİŞİMİNDE devreye girer. Yönlendirdiyse
-     true döner (sayfa zaten yenileniyor). */
+  /* Hesap değişince ileri bir derste kalınmaz: yeni (ya da ilk dersi
+     bitirmemiş) çocuk ilk dersten başlar. Arda (2026-09-23): "sıfır
+     ilerlemeli hesap ders 1.1'de başlaması lazım". Portal dersleri
+     kilitlemiyor, o yüzden bu yalnızca HESAP DEĞİŞİMİNDE devreye girer.
+     Eskiden yalnız 1.2-1.4 sayfalarına bakıyordu; 2026-10-19'dan beri
+     listedeki her ders (dersler.js), ilki hariç. Yönlendirdiyse true
+     döner (sayfa zaten yenileniyor). */
   function ilkDerseGonder() {
-    if (!/lesson-1-[234]\.html/.test(window.location.pathname)) return false;
-    if (window.Store && window.Store.get('badge_lesson_1_1') === 'earned') return false;
-    window.location.href = 'index.html';
+    var D = window.Dersler;
+    var ders = D && D.sayfadaki();
+    if (!ders || ders.sira <= 1) return false;
+    var ilk = D.LISTE[0];
+    if (D.rozetVar(ilk)) return false;
+    window.location.href = ilk.sayfa;
     return true;
   }
 
@@ -700,15 +744,27 @@
   }
 
   // ---------- Giriş ekranı ----------
-  /* biten: süresi dolan oturumun izi ({ username, name }, learner.js
+  /* biten: süresi dolan oturumun izi ({ username, name, neden? }, learner.js
      expiredSession). Varsa ekran neden açıldığını söyler ve kullanıcı adı
-     hazır gelir — çocuk "beni attı" sanmasın, ilerlemesinin durduğunu bilsin. */
+     hazır gelir — çocuk "beni attı" sanmasın, ilerlemesinin durduğunu bilsin.
+     neden (2026-10-24, yönetici paneli; sunucunun 401 kodu):
+       'hesap-donduruldu' → "Hesabın donduruldu" (Arda 2026-10-25: sitede öğretmen yok, "Öğretmenine sor" kalktı);
+       'hesap-yok'        → hesap silinmiş: iz silinir, yeni hesap ekranı açılır
+                            (kullanıcı adı artık kimsenin değil, hazır yazılmaz). */
   function renderLogin(biten) {
     biten = (biten && biten.username) ? biten : null;
+    if (biten && biten.neden === 'hesap-yok') {
+      if (window.Learner && typeof window.Learner.bitenOturumuUnut === 'function') window.Learner.bitenOturumuUnut();
+      renderStart({ not: '<strong>Bu hesap artık yok.</strong> Yeni hesap açabilirsin.' });
+      return;
+    }
+    var donmus = !!(biten && biten.neden === 'hesap-donduruldu');
     var html =
       '<button type="button" class="learner-gate-back">← Geri</button>' +
-      '<h2 class="learner-gate-title" id="learnerGateTitle">' + (biten ? 'Tekrar hoş geldin' + (biten.name ? ', ' + esc(biten.name) : '') : 'Giriş yap') + '</h2>' +
-      (biten
+      '<h2 class="learner-gate-title" id="learnerGateTitle">' + (donmus ? 'Hesabın donduruldu' : biten ? 'Tekrar hoş geldin' + (biten.name ? ', ' + esc(biten.name) : '') : 'Giriş yap') + '</h2>' +
+      (donmus
+        ? '<p class="learner-gate-sub learner-gate-biten">Bu hesap şu an kullanılamıyor.</p>'
+        : biten
         ? '<p class="learner-gate-sub learner-gate-biten">Güvenlik için oturumun kapandı. Şifreni yaz, rozetlerin ve puanların yerinde.</p>'
         : '<p class="learner-gate-sub">Kullanıcı adın ve şifrenle gir.</p>') +
       '<div class="learner-gate-error" role="alert"></div>' +
@@ -816,6 +872,8 @@
   }
 
   function openGate() {
+    aiKapat();
+    yoneticiKapat();
     lastFocus = document.activeElement;
     ensureGate();
     var biten = window.Learner && window.Learner.expiredSession && window.Learner.expiredSession();
@@ -832,15 +890,196 @@
      yalnızca file:// altında dinlenir — yayındaki sitede hesapsız
      giriş yolu yok. */
   function requireAccount() {
-    if (window.Learner && window.Learner.isActive()) return false;
-    if (!window.Cloud || !window.Cloud.enabled()) return false;
+    if (window.Learner && window.Learner.isActive()) { ortuyuKaldir(); return false; }
+    if (!window.Cloud || !window.Cloud.enabled()) { ortuyuKaldir(); return false; }
     kapiZorunlu = true;
     /* Ders ortasında oturum biterse (learner.js expire) kapı zaten açık
        olabilir; ikinci kez çizip çocuğun yazdığını silme. */
-    if (gateEl) { paintBadge(); return true; }
+    if (gateEl) { paintBadge(); ortuyuKaldir(); return true; }
+    var ortulu = document.documentElement.classList.contains('kapi-bekliyor');
     openGate();
+    /* Sayfa tema.js'in örtüsü altındayken kapı solarak gelmez: solma
+       sırasında alttaki site bir an görünüyordu (Arda, 2026-10-24). */
+    if (ortulu && gateEl) gateEl.style.animation = 'none';
+    girisGosterisi();
     paintBadge();
+    ortuyuKaldir();
     return true;
+  }
+  /* tema.js'in "kapı bekleniyor" örtüsü (html.kapi-bekliyor). */
+  function ortuyuKaldir() { document.documentElement.classList.remove('kapi-bekliyor'); }
+
+  /* Siteye ilk giriş: kart gelmeden önce "Deneyap Atölyem" sahnesi
+     (2026-10-24, Arda: "siteye girince Deneyap Atölyem yazısı
+     animasyonlu bir şekilde, sonra hesap aç kısmı"). Logo halkası
+     çizilir, şimşek yanar, harfler logonun renkleriyle düşer, beş
+     renkli şerit akar; sonra sahne kalkar ve kart yükselir.
+     Sekme başına bir kez: her ders sayfasında tekrar oynamasın.
+     Kapalı: reduced-motion, ?motion=off, otomasyon (webdriver;
+     ?motion=on açar) — hareket.js ile aynı kural, süitler kartı
+     beklemeden ölçebilsin diye.
+     Arda (2026-10-24 sabah): "yazı biraz daha kalsın, şu an çok hızlı;
+     hızlı geçmek isteyen fare ya da boşlukla hemen girişe geçsin; girişe
+     giderken animasyonla bağlantılı gibi geçsin". Yazı ~2 sn okunur
+     kalır; sonra sahnedeki yazı, logo ve şerit kartın üstündeki
+     "Deneyap Atölyem" etiketine, etiketin ikonuna ve kartın tepesindeki
+     şeride UÇARAK küçülür, kart onların arkasından belirir. Tıklama ya
+     da tuş aynı geçişi hızlı oynatır. */
+  var GOSTERI_ANAHTAR = 'deneyap-giris-gosterisi';
+  var GOSTERI_BEKLE = 4400, GECIS = 1000, GECIS_HIZLI = 450;
+  function girisGosterisi() {
+    var q = new URLSearchParams(location.search);
+    var az = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (az || q.get('motion') === 'off' || (navigator.webdriver && q.get('motion') !== 'on')) return;
+    try { if (sessionStorage.getItem(GOSTERI_ANAHTAR) && q.get('motion') !== 'on') return; } catch (e) {}
+    try { sessionStorage.setItem(GOSTERI_ANAHTAR, '1'); } catch (e) {}
+    var gate = gateEl;
+    if (!gate) return;
+
+    var RENK = ['kirmizi', 'turuncu', 'mavi', 'sari', 'sari', 'acikmavi', 'kirmizi'];
+    var i = 0;
+    function harfler(kelime, renkli) {
+      return Array.prototype.map.call(kelime, function (h, k) {
+        var sinif = 'learner-intro-harf' + (renkli ? ' r-' + RENK[k] : '');
+        return '<span class="' + sinif + '" style="--i:' + (i++) + '">' + h + '</span>';
+      }).join('');
+    }
+    var sahne = document.createElement('div');
+    sahne.className = 'learner-intro';
+    sahne.setAttribute('aria-hidden', 'true');
+    sahne.innerHTML =
+      '<svg class="learner-intro-logo" viewBox="0 0 24 24">' +
+        '<circle class="learner-intro-halka" cx="12" cy="12" r="9" pathLength="1"/>' +
+        '<path class="learner-intro-simsek" d="M13 7 8 13h4l-1 4 5-6h-4l1-4Z"/>' +
+      '</svg>' +
+      '<div class="learner-intro-yazi">' +
+        '<span class="learner-intro-kelime">' + harfler('Deneyap', true) + '</span>' +
+        '<span class="learner-intro-kelime">' + harfler('Atölyem', false) + '</span>' +
+      '</div>' +
+      '<div class="learner-intro-serit"><i></i><i></i><i></i><i></i><i></i></div>' +
+      '<p class="learner-intro-alt">Mucit atölyene hoş geldin</p>';
+    gate.classList.add('learner-gate--intro');
+    gate.appendChild(sahne);
+
+    var basladi = false, zamanlayici;
+    function atla(e) {
+      // Atlatan Enter/boşluk forma yazılmasın, boş formu göndermesin.
+      if (e && e.type === 'keydown' && (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')) {
+        e.preventDefault(); e.stopPropagation();
+      }
+      gec(GECIS_HIZLI);
+    }
+    function gec(sure) {
+      if (basladi) return;
+      basladi = true;
+      clearTimeout(zamanlayici);
+      document.removeEventListener('pointerdown', atla, true);
+      document.removeEventListener('keydown', atla, true);
+      /* Yarıda atlatılırsa sahnenin kendi animasyonları sonuna getirilir:
+         uçuş, öğelerin son hâlinden ölçülür. */
+      try { sahne.getAnimations({ subtree: true }).forEach(function (a) { a.finish(); }); } catch (err) {}
+      var kart = gate.querySelector('.learner-gate-card');
+      var etiket = kart && kart.querySelector('.learner-gate-eyebrow');
+      if (kart && etiket && typeof sahne.animate === 'function') baglantiliGecis(kart, etiket, sure);
+      else duzGecis();
+    }
+
+    /* Etiketi olmayan ekranda (oturumu biten çocuğun giriş ekranı) eski
+       düz geçiş: sahne kalkar, kart kendi animasyonuyla gelir. */
+    function duzGecis() {
+      sahne.classList.add('kalkiyor');
+      gate.classList.remove('learner-gate--intro');
+      setTimeout(function () { if (sahne.parentNode) sahne.parentNode.removeChild(sahne); }, 450);
+      odakla();
+    }
+
+    function baglantiliGecis(kart, etiket, sure) {
+      var serit = kart.querySelector('.learner-gate-serit');
+      var ikon = etiket.querySelector('svg');
+      var yazi = sahne.querySelector('.learner-intro-yazi');
+      var sSerit = sahne.querySelector('.learner-intro-serit');
+      var logo = sahne.querySelector('.learner-intro-logo');
+      var alt = sahne.querySelector('.learner-intro-alt');
+      var anlar = [];
+      function an(el, kareler, ayar) { if (el) anlar.push(el.animate(kareler, ayar)); }
+
+      /* Kart görünmez kalırken yerleşir: etiket ve şerit .baglaniyor ile
+         saklı, kendi giriş animasyonlarını oynamaz (sahnedekiler yerine
+         inecek); kartın öbür içi sırayla yükselmeye başlar. */
+      kart.classList.add('baglaniyor');
+      kart.style.opacity = '0';
+      // Kartın içi kart görünür olurken yükselsin (learner.css .baglaniyor).
+      kart.style.setProperty('--gecis-bekle', Math.round(sure * 0.45) + 'ms');
+      gate.style.transitionDuration = sure + 'ms';
+      gate.classList.remove('learner-gate--intro');
+
+      // Yalnız yazının kutusu (etiketin dolgusu ve ikonu hariç).
+      var hedefYazi = etiket.getBoundingClientRect();
+      try {
+        var r = document.createRange();
+        var metin = Array.prototype.filter.call(etiket.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); })[0];
+        if (metin) { r.selectNodeContents(metin); hedefYazi = r.getBoundingClientRect(); }
+      } catch (err) {}
+
+      var EGRI = 'cubic-bezier(0.65, 0, 0.35, 1)';
+      function uc(el, hedef, oranli) {
+        if (!el || !hedef || !hedef.width) return;
+        var k = el.getBoundingClientRect();
+        if (!k.width || !k.height) return;
+        var sx = hedef.width / k.width;
+        var sy = oranli ? sx : hedef.height / k.height;
+        var dx = (hedef.left + hedef.width / 2) - (k.left + k.width / 2);
+        var dy = (hedef.top + hedef.height / 2) - (k.top + k.height / 2);
+        el.style.transformOrigin = '50% 50%';
+        an(el, [
+          { transform: 'translate(0px, 0px) scale(1, 1)' },
+          { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + sx + ', ' + sy + ')' }
+        ], { duration: sure, easing: EGRI, fill: 'forwards' });
+      }
+      uc(yazi, hedefYazi, true);
+      if (serit) uc(sSerit, serit.getBoundingClientRect(), false);
+      if (ikon) uc(logo, ikon.getBoundingClientRect(), true);
+      else an(logo, [{ opacity: 1 }, { opacity: 0 }], { duration: sure * 0.4, fill: 'forwards' });
+
+      /* Yer değiştirme uçanlar neredeyse indiğinde (%80'den sonra): erken
+         başlarsa uçan ile karttaki bir an çift görünüyordu. */
+      var once = Math.round(sure * 0.8), son = sure - once;
+      [yazi, sSerit, ikon ? logo : null].forEach(function (el) {
+        an(el, [{ opacity: 1 }, { opacity: 0 }], { duration: son, delay: once, fill: 'forwards' });
+      });
+      an(alt, [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(8px)' }],
+        { duration: Math.round(sure * 0.3), fill: 'forwards' });
+      [etiket, serit].forEach(function (el) {
+        an(el, [{ opacity: 0 }, { opacity: 1 }], { duration: son, delay: once, fill: 'forwards' });
+      });
+      /* Kart uçuşun ikinci yarısında belirir: erken belirince uçan yazı
+         kartın içeriğinin üstünden geçiyordu. */
+      an(kart, [
+        { opacity: 0, transform: 'translateY(18px) scale(0.97)' },
+        { opacity: 1, transform: 'translateY(0) scale(1)' }
+      ], { duration: Math.round(sure * 0.5), delay: Math.round(sure * 0.5), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' });
+
+      setTimeout(function () {
+        kart.classList.remove('baglaniyor');
+        kart.classList.add('baglandi');
+        kart.style.opacity = '';
+        gate.style.transitionDuration = '';
+        anlar.forEach(function (a) { try { a.cancel(); } catch (err) {} });
+        if (sahne.parentNode) sahne.parentNode.removeChild(sahne);
+        // Tıklayarak atlatan farenin bıraktığı odak da isim alanına dönsün.
+        odakla();
+      }, sure + 40);
+      odakla();
+    }
+
+    function odakla() {
+      var ilk = gate.querySelector('.learner-gate-card input');
+      if (ilk) ilk.focus();
+    }
+
+    zamanlayici = setTimeout(function () { gec(GECIS); }, GOSTERI_BEKLE);
+    document.addEventListener('pointerdown', atla, true);
+    document.addEventListener('keydown', atla, true);
   }
 
   // ============================================================
@@ -898,9 +1137,25 @@
         '</span>' +
       '</button>' +
       '<div class="learner-badge-pop" id="learnerPop" hidden>' +
-        '<div class="learner-badge-pop-name">' + esc(name) + '</div>' +
-        '<div class="learner-badge-pop-code">' + esc(kadi) + '</div>' +
-        '<button type="button" class="portal-btn ghost learner-badge-pop-switch" id="learnerSwitchBtn">Ben başkasıyım</button>' +
+        '<div class="learner-badge-pop-serit" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
+        '<div class="learner-badge-pop-kim">' +
+          '<span class="learner-badge-pop-avatar" aria-hidden="true">' + esc(avatar) + '</span>' +
+          '<div class="learner-badge-pop-kimlik">' +
+            '<div class="learner-badge-pop-name">' + esc(name) + '</div>' +
+            '<div class="learner-badge-pop-code">' + esc(kadi) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="learner-badge-pop-seviye" id="learnerPopSeviye" hidden>' +
+          '<div class="learner-badge-pop-seviye-ust">' +
+            '<span class="learner-badge-pop-sv" id="learnerPopSv"></span>' +
+            '<span class="learner-badge-pop-svad" id="learnerPopSvAd"></span>' +
+            '<span class="learner-badge-pop-xp" id="learnerPopXp"></span>' +
+          '</div>' +
+          '<div class="learner-badge-pop-iz"><div class="learner-badge-pop-dolgu" id="learnerPopDolgu"></div></div>' +
+        '</div>' +
+        '<button type="button" class="portal-btn ghost learner-badge-pop-switch" id="learnerSwitchBtn">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13l-3.5-3.5"/><path d="M20 15H7l3.5 3.5"/></svg>' +
+          'Ben başkasıyım</button>' +
         '<div class="learner-badge-pop-confirm" id="learnerSwitchConfirm">' +
           '<p>' + esc(d.kucuk ? 'Bu kutuyu bırakıyorsun. Emin misin?' : 'Çıkış yapıyorsun. Emin misin?') + '</p>' +
           '<div class="learner-badge-pop-confirm-row">' +
@@ -920,7 +1175,28 @@
       pop.hidden = !popOpen;
       chip.setAttribute('aria-expanded', String(popOpen));
       confirmBox.classList.remove('show');
+      if (popOpen) seviyeDoldur();
     });
+    /* Seviye kutusu her açılışta güncel XP'yi okur (ders sırasında
+       artıyor). fx.js yüklü olmayan sayfada kutu gizli kalır. Çubuk
+       0'dan dolsun diye genişlik bir kare sonra verilir. */
+    function seviyeDoldur() {
+      var kutu = pop.querySelector('#learnerPopSeviye');
+      if (!window.FX || typeof FX.xp !== 'function') { kutu.hidden = true; return; }
+      var xp = FX.xp() || 0;
+      var lv = FX.level();
+      var adim = 100; /* fx.js XP_PER_LEVEL */
+      var icinde = xp - (lv - 1) * adim;
+      kutu.hidden = false;
+      pop.querySelector('#learnerPopSv').textContent = 'Sv.' + lv;
+      pop.querySelector('#learnerPopSvAd').textContent = FX.levelName();
+      pop.querySelector('#learnerPopXp').textContent = icinde + '/' + adim + ' XP';
+      var dolgu = pop.querySelector('#learnerPopDolgu');
+      dolgu.style.width = '0%';
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { dolgu.style.width = Math.max(4, icinde / adim * 100) + '%'; });
+      });
+    }
     badgeHost.querySelector('#learnerSwitchBtn').addEventListener('click', function (e) {
       e.stopPropagation();
       confirmBox.classList.add('show');
@@ -963,7 +1239,7 @@
 
   /* Rozet header-bar'ın İÇİNE eklenmiyor: o kutu her sayfada ayrı
      genişlikte doluyor (fx.js HUD'u ekliyor, portal.html'de ayrıca
-     bir "Modül 1..." bloğu var) ve dar ekranda zaten kendi
+     bir modül etiketi var) ve dar ekranda zaten kendi
      taşma sınırında. fx.css'in ".header-bar > div:not(.fx-hud)"
      kuralı da dar ekranda HUD dışındaki her div'i gizliyor. Rozet
      bunların hiçbirine karışmasın diye sabit konumlu, bağımsız bir

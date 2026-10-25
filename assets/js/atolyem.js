@@ -14,19 +14,14 @@
    ============================================================ */
 (function () {
   'use strict';
-  var DERSLER = [
-    { id: '1_1', on: 'l11', ad: '1.1', rozet: 'İlk Kıvılcım' },
-    { id: '1_2', on: 'l12', ad: '1.2', rozet: 'İkinci Kıvılcım' },
-    { id: '1_3', on: 'l13', ad: '1.3', rozet: 'Üçüncü Kıvılcım' },
-    { id: '1_4', on: 'l14', ad: '1.4', rozet: 'Dördüncü Kıvılcım' },
-    { id: '1_5', on: 'l15', ad: '1.5', rozet: 'Beşinci Kıvılcım' },
-    { id: '1_6', on: 'l16', ad: '1.6', rozet: 'Altıncı Kıvılcım' },
-    { id: '2_1', on: 'l21', ad: '2.1', rozet: 'Yedinci Kıvılcım', modul: 2 },
-    { id: '2_2', on: 'l22', ad: '2.2', rozet: 'Sekizinci Kıvılcım', modul: 2 },
-    { id: '3_1', on: 'l31', ad: '3.1', rozet: 'Dokuzuncu Kıvılcım', modul: 3 }
-  ];
+  /* Albümdeki dersler: ders listesinin tek kaynağı dersler.js (2026-10-19).
+     Alanlar: no (boş çerçevedeki "Ders N" yazısı), tireli (rozet resminin
+     adı), on (dersin XP öneki: fotoğraf ve devam_v1 anahtarı), rozet
+     (kazanılınca görünen ad). Dikkat: Dersler'de `ad` dersin BAŞLIĞI,
+     numara değil. */
+  var DERSLER = window.Dersler ? window.Dersler.LISTE : [];
 
-  function bitti(d) { return window.Store && Store.get('badge_lesson_' + d.id) === 'earned'; }
+  function bitti(d) { return window.Store && Store.get(d.rozetAnahtari) === 'earned'; }
   function json(k) { try { var v = JSON.parse(Store.get(k) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
   function gunAnahtari(t) { var d = t || new Date(); return '' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
   function ayniGun(ms) { return ms && gunAnahtari(new Date(ms)) === gunAnahtari(); }
@@ -57,9 +52,9 @@
       '<ol class="atl-rozetler">' + DERSLER.map(function (d) {
         var var_ = bitti(d), f = fotoMu(foto[d.on]) ? foto[d.on] : null;
         return '<li class="atl-rozet' + (var_ ? ' is-var' : '') + '">' +
-          '<span class="atl-cerceve">' + (var_ ? '<img src="assets/img/rozet/ders-' + d.ad.replace('.', '-') + '.webp" alt="" draggable="false">' : '<b aria-hidden="true">?</b>') +
-          (f ? '<img class="atl-foto" src="' + f + '" alt="Ders ' + d.ad + ' mucit fotoğrafın">' : '') + '</span>' +
-          '<span class="atl-rozet-ad">' + (var_ ? d.rozet : 'Ders ' + d.ad) + '</span></li>';
+          '<span class="atl-cerceve">' + (var_ ? '<img src="assets/img/rozet/ders-' + d.tireli + '.webp" alt="" draggable="false">' : '<b aria-hidden="true">?</b>') +
+          (f ? '<img class="atl-foto" src="' + f + '" alt="Ders ' + d.no + ' mucit fotoğrafın">' : '') + '</span>' +
+          '<span class="atl-rozet-ad">' + (var_ ? d.rozet : 'Ders ' + d.no) + '</span></li>';
       }).join('') + '</ol>' +
     '</article>';
   }
@@ -93,12 +88,19 @@
   function ozetMetni() {
     var devam = json('devam_v1'), bas = haftaBasi();
     var buHafta = Object.keys(devam).filter(function (k) { return devam[k] && devam[k].t >= bas; });
-    var bitmis = DERSLER.filter(bitti).map(function (d) { return d.ad; });
+    var bitmis = DERSLER.filter(bitti).map(function (d) { return d.no; });
     var lv = window.FX && FX.level ? FX.level() : 1;
     var ad = (window.Profile && Profile.get && (Profile.get() || {}).name) || 'Öğrencimiz';
     var satir = [];
     satir.push(ad + ' — Deneyap Atölyem haftalık özet');
-    satir.push('Bu hafta çalıştığı dersler: ' + (buHafta.length ? buHafta.map(function (k) { return k.replace(/^l(\d)(\d)$/, '$1.$2'); }).join(', ') : 'henüz yok'));
+    /* devam_v1 anahtarı dersin XP öneki; numarası listeden (10+ modülde de
+       doğru). Listede olmayan kayıt (listeden çıkmış ya da numarası değişmiş
+       ders, daha yeni sürümlü cihazdan senkronla gelen ders) ham önekle
+       yazılmasın: eski dönüşüm iki rakamlı öneki yine "4.1" diye okur. */
+    satir.push('Bu hafta çalıştığı dersler: ' + (buHafta.length ? buHafta.map(function (k) {
+      var d = window.Dersler && Dersler.bul(k);
+      return d ? d.no : k.replace(/^l(\d)(\d)$/, '$1.$2');
+    }).join(', ') : 'henüz yok'));
     satir.push('Bitirdiği dersler: ' + (bitmis.length ? bitmis.join(', ') : 'henüz yok') + ' (' + bitmis.length + '/' + DERSLER.length + ')');
     satir.push('Seviye: ' + lv);
     satir.push('Her ders gerçek bir Deneyap kartıyla yapılır; bir sonraki derste kartta yanan LED’i birlikte görmeyi deneyin.');
@@ -118,7 +120,7 @@
 
   var kok = null;
   function ciz() {
-    // Atölyem son modül kartının altında (Modül 2 açıksa onun altında).
+    // Atölyem, dersi olan son modülün kartının altında (kartlar portal.js'ten).
     var kartlar = [].slice.call(document.querySelectorAll('.module-card:not([hidden])'));
     var yer = kartlar[kartlar.length - 1] || document.getElementById('modul1');
     if (!yer || !window.Store) return;

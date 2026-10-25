@@ -30,6 +30,11 @@
 .hk-dalga circle { fill: #FFC531; opacity: 0; filter: drop-shadow(0 0 2px rgba(255, 176, 32, 0.9)); }
 .hk-tik-halka { fill: none; stroke: #FFB020; }
 .hk-tik-nokta { fill: #3A2A10; }
+/* ---------- kartı breadboard'a takma (hareket.js kartTak; 2B yedek, 2026-10-19) ---------- */
+.hk-kart-isik, .hk-kart-halka { pointer-events: none; }
+.hk-kart-isik circle { fill: #FFC531; filter: drop-shadow(0 0 2px rgba(255, 176, 32, 0.9)); }
+.hk-kart-halka .hk-dolgu { fill: rgba(255, 210, 63, 0.22); }
+.hk-kart-halka .hk-cember { fill: none; stroke: #FFD23F; stroke-width: 2.4; }
 
 /* ---------- devre kapanış anı: akımın ilk turu ---------- */
 .hk-iz {

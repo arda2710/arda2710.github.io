@@ -23,18 +23,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
 
-  <script src="assets/js/tema.js?v=1c6a25d"></script>
+  <script src="assets/js/tema.js?v=84294a1"></script>
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="assets/css/hareket.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/portal.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/fx.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/ikonlar.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/panel.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/learner.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/ai-helper.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/ai-sohbet.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/oku.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/odak.css?v=1c6a25d">
+  <link rel="stylesheet" href="assets/css/hareket.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/portal.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/fx.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/ikonlar.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/panel.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/learner.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/ai-helper.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/ai-sohbet.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/oku.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/odak.css?v=84294a1">
 </head>
 <body class="portal-body">
 
@@ -49,6 +49,10 @@
       <symbol id="icon-broadcast" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-7M8.5 9.5a5 5 0 0 1 7 0M5.5 6.5a9 9 0 0 1 13 0"/><circle cx="12" cy="13" r="2"/></symbol>
       <symbol id="icon-dice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="8.5" cy="8.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.1" fill="currentColor" stroke="none"/></symbol>
       <symbol id="icon-repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></symbol>
+      <!-- Ders kartı ikonları dersler.js'teki `ikon`dan; her biri burada sembol olmalı
+           (tests/test-dersler.mjs denetler). icon-search 2.1'in ikonu: 2026-10-06'dan
+           beri listede yazılıydı ama burada yoktu, kart boş görünüyordu. -->
+      <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
       <symbol id="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
       <symbol id="icon-play" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8V4Z" fill="currentColor" stroke="none"/></symbol>
       <symbol id="icon-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
@@ -64,9 +68,10 @@
       </div>
     </a>
     <div style="display:flex; align-items:center; gap:16px;">
-      <div style="font-size: 13px; color: var(--color-text-muted);">
-        Modül 1: LED
-      </div>
+      <!-- Modül etiketi elle yazılmaz (2026-10-19; eskiden ilk modülün adı sabit
+           yazılıydı, Modül 2 ve 3 gelince eskidi): portal.js çocuğun sıradaki
+           dersinin modülünü dersler.js'ten yazar. -->
+      <div id="modulEtiketi" style="font-size: 13px; color: var(--color-text-muted);"></div>
       <button type="button" id="profileHeaderBtn" class="portal-btn ghost" style="padding:6px 14px; font-size:12px;"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true" style="width:15px;height:15px;vertical-align:-3px"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> Profilim</button>
     </div>
   </header>
@@ -115,7 +120,7 @@
            maliyeti" kutuları kalktı. Ders sayısı açık derslerden sayılır
            (portal.js), henüz yapılmamış dersler sayılmaz. -->
       <div class="portal-info-item">
-        <div class="num" id="statToplam">3</div>
+        <div class="num" id="statToplam">–</div>
         <div class="label">Açık Ders</div>
       </div>
       <div class="portal-info-item">
@@ -124,58 +129,11 @@
       </div>
     </section>
 
-    <section class="module-card" id="modul1">
-      <div class="module-card-head">
-        <div>
-          <h2>Modül 1: LED</h2>
-          <div class="module-sub">Temel Donanım &amp; Algoritma — Deneyap Mini v2 ile başlangıç yolculuğu.</div>
-        </div>
-        <span class="module-progress-pill" id="modulePill">0 / 3 Ders Tamamlandı</span>
-      </div>
-      <div class="module-progress-track">
-        <div class="module-progress-fill" id="moduleProgressFill"></div>
-      </div>
-
-      <div class="lesson-grid" id="lessonGrid">
-        <!-- assets/js/portal.js tarafından doldurulur -->
-      </div>
-    </section>
-
-    <!-- Modül 2 (2026-10-06, Ders 2.1): açık dersi yoksa portal.js gizler. -->
-    <section class="module-card" id="modul2" hidden>
-      <div class="module-card-head">
-        <div>
-          <h2>Modül 2: LED + Seri Port</h2>
-          <div class="module-sub">Kartın içinde ne oluyor? Kart bilgisayara yazı göndersin, sen oku.</div>
-        </div>
-        <span class="module-progress-pill" id="modulePill2">0 / 1 Ders Tamamlandı</span>
-      </div>
-      <div class="module-progress-track">
-        <div class="module-progress-fill" id="moduleProgressFill2"></div>
-      </div>
-
-      <div class="lesson-grid" id="lessonGrid2">
-        <!-- assets/js/portal.js tarafından doldurulur -->
-      </div>
-    </section>
-
-    <!-- Modül 3 (2026-10-06, Ders 3.1): açık dersi yoksa portal.js gizler. -->
-    <section class="module-card" id="modul3" hidden>
-      <div class="module-card-head">
-        <div>
-          <h2>Modül 3: Buton</h2>
-          <div class="module-sub">Kart artık seni dinliyor: buton, dijital giriş ve karar verme.</div>
-        </div>
-        <span class="module-progress-pill" id="modulePill3">0 / 1 Ders Tamamlandı</span>
-      </div>
-      <div class="module-progress-track">
-        <div class="module-progress-fill" id="moduleProgressFill3"></div>
-      </div>
-
-      <div class="lesson-grid" id="lessonGrid3">
-        <!-- assets/js/portal.js tarafından doldurulur -->
-      </div>
-    </section>
+    <!-- Modül kartları (#modul1, #modul2, …) burada elle yazılmaz (2026-10-19):
+         portal.js onları ders listesinin tek kaynağından (dersler.js,
+         Dersler.MODULLER) üretip bu yer tutucunun yerine koyar. Yalnız dersi
+         olan modülün kartı çıkar; kimlikler ve sınıflar eskisiyle aynı. -->
+    <template id="modulKartlari"></template>
 
     <!-- "İlerlemeni Kaydet / Geri Yükle" (yedek kodu) kalktı: hesap sistemi
          ilerlemeyi zaten taşıyor (Arda, 2026-09-28). -->
@@ -187,30 +145,31 @@
 
   </main>
 
-  <script src="assets/js/storage.js?v=1c6a25d"></script>
-  <script src="assets/vendor/supabase.min.js?v=1c6a25d"></script>
-  <script src="assets/js/cloud-config.js?v=1c6a25d" onerror="/* hesapsız mod */"></script>
-  <script src="assets/js/cloud.js?v=1c6a25d"></script>
-  <script src="assets/js/sync.js?v=1c6a25d"></script>
-  <script src="assets/js/learner.js?v=1c6a25d"></script>
-  <script src="assets/js/yonetici.js?v=1c6a25d"></script>
-  <script src="assets/js/fx.js?v=1c6a25d"></script>
-  <script src="assets/vendor/motion.min.js?v=1c6a25d"></script>
-  <script src="assets/vendor/anime.umd.min.js?v=1c6a25d"></script>
-  <script src="assets/js/hareket.js?v=1c6a25d"></script>
-  <script src="assets/js/ikonlar.js?v=1c6a25d"></script>
-  <script src="assets/js/seviye-yolu.js?v=1c6a25d"></script>
-  <script src="assets/js/kart3b.js?v=1c6a25d"></script>
-  <script src="assets/js/profile.js?v=1c6a25d"></script>
-  <script src="assets/js/learner-ui.js?v=1c6a25d"></script>
-  <script src="assets/js/portal.js?v=1c6a25d"></script>
-  <script src="assets/js/atolyem.js?v=1c6a25d"></script>
-  <script src="assets/js/ai-sohbet.js?v=1c6a25d"></script>
-  <script src="assets/js/ai-helper.js?v=1c6a25d"></script>
+  <script src="assets/js/dersler.js?v=84294a1"></script>
+  <script src="assets/js/storage.js?v=84294a1"></script>
+  <script src="assets/vendor/supabase.min.js?v=84294a1"></script>
+  <script src="assets/js/cloud-config.js?v=84294a1" onerror="/* hesapsız mod */"></script>
+  <script src="assets/js/cloud.js?v=84294a1"></script>
+  <script src="assets/js/sync.js?v=84294a1"></script>
+  <script src="assets/js/learner.js?v=84294a1"></script>
+  <script src="assets/js/yonetici.js?v=84294a1"></script>
+  <script src="assets/js/fx.js?v=84294a1"></script>
+  <script src="assets/vendor/motion.min.js?v=84294a1"></script>
+  <script src="assets/vendor/anime.umd.min.js?v=84294a1"></script>
+  <script src="assets/js/hareket.js?v=84294a1"></script>
+  <script src="assets/js/ikonlar.js?v=84294a1"></script>
+  <script src="assets/js/seviye-yolu.js?v=84294a1"></script>
+  <script src="assets/js/kart3b.js?v=84294a1"></script>
+  <script src="assets/js/profile.js?v=84294a1"></script>
+  <script src="assets/js/learner-ui.js?v=84294a1"></script>
+  <script src="assets/js/portal.js?v=84294a1"></script>
+  <script src="assets/js/atolyem.js?v=84294a1"></script>
+  <script src="assets/js/ai-sohbet.js?v=84294a1"></script>
+  <script src="assets/js/ai-helper.js?v=84294a1"></script>
   <!-- Sesli okuma: zamanlamalar URETILMIS bir JS dosyasindan gelir.
        file:// altinda fetch() yok, ders verisiyle ayni desen. -->
-  <script src="assets/ses/zamanlar.js?v=1c6a25d"></script>
-  <script src="assets/js/oku.js?v=1c6a25d"></script>
+  <script src="assets/ses/zamanlar.js?v=84294a1"></script>
+  <script src="assets/js/oku.js?v=84294a1"></script>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       var btn = document.getElementById('profileHeaderBtn');

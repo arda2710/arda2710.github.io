@@ -1,135 +1,127 @@
 /* ============================================================
    PORTAL (ANASAYFA) MANTIĞI
    ============================================================
-   Ders sayfaları tamamlanınca script.js içindeki renderStepContent()
-   'badge_lesson_X_Y' anahtarıyla Store'a (localStorage'ın tek kapısı)
-   rozet yazıyor (bkz. index.html -> Store.set('badge_lesson_1_1', 'earned')).
-   Portal bu anahtarları okuyarak ilerleme çubuğunu ve ders
-   kartlarının durumunu günceller. Henüz sayfası yapılmamış dersler
-   ("open: false") listede durur ama EKRANA GELMEZ ve sayılmaz (Arda,
-   2026-09-28: "yakında falan demesin, direkt orada olmasın").
+   Ders kartları, modül kartları ve başlıktaki modül etiketi
+   assets/js/dersler.js'ten gelir (ders listesinin tek kaynağı,
+   2026-10-19); bu dosyada ve portal.html'de ders ya da modül elle yazılmaz.
+   Ders bitince ders sayfası, dersin rozet anahtarıyla ('badge_lesson_X_Y',
+   Dersler'de rozetAnahtari) Store'a (localStorage'ın tek kapısı) rozet
+   yazar. Portal bu anahtarları okuyarak ilerleme çubuğunu ve ders
+   kartlarının durumunu günceller. Henüz sayfası yapılmamış ders listeye
+   hiç yazılmaz: EKRANA GELMEZ ve sayılmaz (Arda, 2026-09-28: "yakında
+   falan demesin, direkt orada olmasın"). Bu yüzden portalda kilitli ya da
+   "Yakında" kart yok; listedeki her ders açık bir bağlantı.
    ============================================================ */
 
 (function () {
   'use strict';
 
-  const LESSONS = [
-    {
-      id: '1_1', num: '1.1', icon: 'icon-bulb',
-      title: "Deneyap Mini'nin Dahili LED'i",
-      desc: 'Dahili LED kontrolü, HIGH/LOW mantığı, gecikme hesabı ve frekans illüzyonu.',
-      hw: 'Web\'den kodu kopyala → Arduino IDE\'ye yapıştır → Mavi LED\'in yanıp sönmesini gözle.',
-      href: 'index.html', open: true
-    },
-    {
-      id: '1_2', num: '1.2', icon: 'icon-breadboard',
-      title: 'Harici LED Devresi',
-      desc: 'Breadboard yapısı, anot/katot kutupları, koruyucu direnç mantığı.',
-      hw: 'Animasyonlu rehberle devreyi kur → Kodu yapıştır → Harici LED\'i çalıştır.',
-      href: 'lesson-1-2.html', open: true
-    },
-    /* 1.3 ve sonrası: numara ve sıra dk deposundaki Portal-Ders-Haritasi.md'den
-       (Özgür, 2026-09-24 — 12 modüllü yapı). Modül 1 artık yalnızca LED; seri
-       port Modül 2'ye taşındı. Numara burada uydurulmaz, haritadan alınır. */
-    {
-      id: '1_3', num: '1.3', icon: 'icon-zap',
-      title: "LED'i Hızlandır",
-      desc: "delay() ile hız merdiveni: LED'in söndüğünü artık göremediğin hızı (görme eşiği) kendin bul.",
-      hw: "Ders 1.2'nin devresi aynen kalır → delay sayısını küçült → eşiği defterine yaz.",
-      href: 'lesson-1-3.html', open: true
-    },
-    {
-      id: '1_4', num: '1.4', icon: 'icon-repeat',
-      title: 'İki LED',
-      desc: "İkinci LED D6'ya; iki LED birbirinin zıttı çalışır, pinlere sayı yerine isim verilir.",
-      hw: "İkinci LED'i D6'ya ekle → biri yanarken öteki sönsün → pinlere isim ver.",
-      href: 'lesson-1-4.html', open: true
-    },
-    {
-      id: '1_5', num: '1.5', icon: 'icon-broadcast',
-      title: 'Kara Şimşek',
-      desc: 'Dört LED arasında gidip gelen ışık; kodun neden uzadığını görmek (kod tekrarı).',
-      hw: "Dört LED'i tek sıraya diz (D5/D6/D9/D10) → ışığı sağa sola koştur.",
-      href: 'lesson-1-5.html', open: true
-    },
-    {
-      id: '1_6', num: '1.6', icon: 'icon-dice',
-      title: 'Trafik Lambası',
-      desc: 'Kırmızı, sarı ve yeşil rolleriyle gerçek bir trafik lambası; öğrendiklerini tek işte birleştir.',
-      hw: "Trafik lambası modülünü breadboard'a tak, R/Y/G'yi D5/D6/D9'a bağla → 4 sn kırmızı, 3 sn yeşil, 1 sn sarı.",
-      href: 'lesson-1-6.html', open: true
-    },
-    /* Modül 2: LED + Seri Port (haritada 2.1 dk0040, 2.2 dk0160). 2.1, 3.1'in (buton) önkoşulu. */
-    {
-      id: '2_1', num: '2.1', icon: 'icon-search', modul: 2,
-      title: "LED Durumunu Seri Monitör'e Yaz",
-      desc: 'Kart bilgisayara yazı gönderir: LED yanınca YANDI, sönünce SONDU. Seri Monitör ve 115200 hızı.',
-      hw: "Tek LED D5'te (1.6'nın devresi duruyorsa sökme) → kodu yükle → Seri Port Ekranı'nı aç.",
-      href: 'lesson-2-1.html', open: true
-    },
-    {
-      id: '2_2', num: '2.2', icon: 'icon-dice', modul: 2,
-      title: 'Trafik Lambası Rengini Yazsın',
-      desc: "Trafik lambası çalışırken yanan rengin adı Seri Monitör'e gelir: KIRMIZI, YESIL, SARI.",
-      hw: "1.6'nın trafik lambası modülü duruyorsa dokunma → kodu yükle → Seri Port Ekranı'nı 115200'de aç.",
-      href: 'lesson-2-2.html', open: true
-    },
-    /* Modül 3: Buton (haritada 3.1 dk0050). İçerik önkoşulu 2.1 (Ortak, 2026-10-06); sekme kilidi
-       sıralı olduğu için portalda 2.2'den sonra açılır. */
-    {
-      id: '3_1', num: '3.1', icon: 'icon-bulb', modul: 3,
-      title: 'Butona Basınca LED Yansın',
-      desc: 'Kart ilk kez dışarıdan bilgi okur: digitalRead, INPUT ve if / else. 10K pull-down direnç.',
-      hw: "LED D9'da, buton D10'da → butona basılı tut → LED parmağını takip etsin.",
-      href: 'lesson-3-1.html', open: true
-    }
-  ];
-  /* Her modülün kendi kartı (portal.html #modul1, #modul2). Dersin `modul` alanı yoksa 1. */
-  const MODULLER = [
-    { no: 1, kart: 'modul1', grid: 'lessonGrid', pill: 'modulePill', fill: 'moduleProgressFill' },
-    { no: 2, kart: 'modul2', grid: 'lessonGrid2', pill: 'modulePill2', fill: 'moduleProgressFill2' },
-    { no: 3, kart: 'modul3', grid: 'lessonGrid3', pill: 'modulePill3', fill: 'moduleProgressFill3' }
-  ];
-  const modulu = (l) => l.modul || 1;
+  const D = window.Dersler;
+  if (!D) {
+    // dersler.js yüklenmeden portal çizilemez: sessiz boş sayfa yerine açık hata.
+    console.error('[portal] assets/js/dersler.js yüklenmemiş: ders ve modül kartları çizilemiyor.');
+    return;
+  }
+
+  /* Kartın beklediği alan adları (num, icon, title…) korunur; değerler listeden. */
+  const LESSONS = D.LISTE.map((d) => ({
+    id: d.id, num: d.no, icon: d.ikon, modul: d.modul,
+    title: d.ad, desc: d.aciklama, hw: d.donanim, href: d.sayfa,
+    on: d.on, rozetAnahtari: d.rozetAnahtari
+  }));
+  const modulunDersleri = (no) => LESSONS.filter((l) => l.modul === no);
+
+  /* Portaldaki modül kartları: yalnız dersi olan modülün. Kimlikler eskiden
+     portal.html'de elle yazılı kartlarınkiyle AYNI (atolyem.js, testler ve
+     modul bağlantıları bunlara bakıyor): Modül 1'de sayı eki yok.
+     Adı Dersler.MODULLER'den ayrı: bu dizi kartın DOM kimliklerini taşır. */
+  const ek = (no) => (no === 1 ? '' : String(no));
+  const MODUL_KARTLARI = D.MODULLER
+    .filter((m) => modulunDersleri(m.no).length > 0)
+    .map((m) => ({
+      no: m.no, baslik: m.baslik, alt: m.alt,
+      kart: 'modul' + m.no, grid: 'lessonGrid' + ek(m.no),
+      pill: 'modulePill' + ek(m.no), fill: 'moduleProgressFill' + ek(m.no)
+    }));
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  /* Modül kartının iskeleti: eskiden portal.html'de elle yazılı olanla aynı
+     yapı ve sınıflar. İçini (ders kartları, sayaç, çubuk, data-modul)
+     renderLessons / renderProgress doldurur. */
+  function modulKartiHtml(m) {
+    const toplam = modulunDersleri(m.no).length;
+    return `
+    <section class="module-card" id="${m.kart}">
+      <div class="module-card-head">
+        <div>
+          <h2>${esc(m.baslik)}</h2>
+          <div class="module-sub">${esc(m.alt)}</div>
+        </div>
+        <span class="module-progress-pill" id="${m.pill}">0 / ${toplam} Ders Tamamlandı</span>
+      </div>
+      <div class="module-progress-track">
+        <div class="module-progress-fill" id="${m.fill}"></div>
+      </div>
+
+      <div class="lesson-grid" id="${m.grid}"></div>
+    </section>`;
+  }
+
+  /* Kartlar portal.html'deki yer tutucunun (#modulKartlari) yerine, yani
+     eski elle yazılı kartların durduğu yere konur; main'in doğrudan
+     çocukları olarak kalırlar. Yer tutucu gidince ikinci çağrı bir şey yapmaz. */
+  function modulKartlariniKur() {
+    const yer = document.getElementById('modulKartlari');
+    if (!yer) return;
+    yer.insertAdjacentHTML('beforebegin', MODUL_KARTLARI.map(modulKartiHtml).join(''));
+    yer.remove();
+  }
+
+  /* portal.html#modul3 gibi bağlantılar (son dersin "Müfredata dön"ü):
+     kartlar sayfayla değil betikle geldiği için tarayıcının kendi çapa
+     kaydırması onları kaçırabilir. Kartlar dolduktan sonra biz kaydırırız.
+     Yenileme ve geri/ileri gezintide tarayıcı eski konumu kendisi geri
+     yükler; orada araya girilmez. */
+  function capayaKaydir() {
+    let id = '';
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { return; }
+    const hedef = id && document.getElementById(id);
+    if (!hedef || !hedef.closest('.module-card') || hedef.closest('[hidden]')) return;
+    const gezinti = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+    if (gezinti.type === 'reload' || gezinti.type === 'back_forward') return;
+    hedef.scrollIntoView();
+  }
 
   function isDone(lesson) {
-    return Store.get('badge_lesson_' + lesson.id) === 'earned';
+    return Store.get(lesson.rozetAnahtari) === 'earned';
   }
 
   function renderLessons() {
-    const activeId = (LESSONS.find((l) => l.open && !isDone(l)) || {}).id;
-    MODULLER.forEach((m) => {
+    const activeId = (LESSONS.find((l) => !isDone(l)) || {}).id;
+    MODUL_KARTLARI.forEach((m) => {
       const grid = document.getElementById(m.grid);
       const kart = document.getElementById(m.kart);
       if (!grid) return;
-      const dersler = LESSONS.filter((l) => l.open && modulu(l) === m.no);
-      if (kart) {
-        kart.hidden = !dersler.length;
-        // Modül rengi (styles.css [data-modul]): 1 kırmızı, 2 mavi, 3 turuncu.
-        kart.dataset.modul = String(m.no);
-      }
-      grid.innerHTML = kartlar(dersler, activeId);
+      // Modül rengi (styles.css [data-modul]; Modül 1 :root varsayılanı).
+      if (kart) kart.dataset.modul = String(m.no);
+      grid.innerHTML = kartlar(modulunDersleri(m.no), activeId);
     });
   }
 
-  // Yalnızca açık dersler (bkz. dosya başı): "Yakında" kartı yok.
+  // Listedeki her ders açık bir bağlantı (bkz. dosya başı).
   function kartlar(dersler, activeId) {
     return dersler.map((l) => {
-      const done = isDone(l);
-      const clickable = l.open;
-      const featured = l.id === activeId;
-      const tag = clickable ? 'a' : 'div';
-      const hrefAttr = clickable ? ` href="${l.href}"` : '';
-
-      let statusHtml;
-      if (done) statusHtml = '<span class="lesson-card-status done"><svg class="icon"><use href="#icon-check"/></svg>Tamamlandı</span>';
-      else if (clickable) statusHtml = '<span class="lesson-card-status open"><svg class="icon"><use href="#icon-play"/></svg>Başla</span>';
-      else statusHtml = '<span class="lesson-card-status soon"><svg class="icon"><use href="#icon-lock"/></svg>Yakında</span>';
-
-      const classes = ['lesson-card', clickable ? 'is-open' : 'is-locked', featured ? 'is-featured' : ''].join(' ').trim();
+      const statusHtml = isDone(l)
+        ? '<span class="lesson-card-status done"><svg class="icon"><use href="#icon-check"/></svg>Tamamlandı</span>'
+        : '<span class="lesson-card-status open"><svg class="icon"><use href="#icon-play"/></svg>Başla</span>';
+      const classes = 'lesson-card is-open' + (l.id === activeId ? ' is-featured' : '');
 
       return `
-        <${tag} class="${classes}"${hrefAttr}>
+        <a class="${classes}" href="${l.href}">
           <div class="lesson-card-top">
             <span class="lesson-card-num">${l.num}</span>
             <svg class="icon lesson-card-icon"><use href="#${l.icon}"/></svg>
@@ -138,20 +130,18 @@
           <p class="lesson-card-desc">${l.desc}</p>
           <div class="lesson-card-hw"><strong>Donanım:</strong> ${l.hw}</div>
           ${statusHtml}
-        </${tag}>`;
+        </a>`;
     }).join('');
   }
 
   function renderProgress() {
-    // Yalnızca açık dersler sayılır: ekranda olmayan ders "0 / 6" gibi
-    // bir eksik hissi vermesin.
-    const acik = LESSONS.filter((l) => l.open);
+    // Yalnızca listedeki (sayfası olan) dersler sayılır: ekranda olmayan ders
+    // "0 / 6" gibi bir eksik hissi vermesin.
     const toplamEl = document.getElementById('statToplam');
-    if (toplamEl) toplamEl.textContent = String(acik.length);
+    if (toplamEl) toplamEl.textContent = String(LESSONS.length);
 
-    MODULLER.forEach((m) => {
-      const dersler = acik.filter((l) => modulu(l) === m.no);
-      if (!dersler.length) return;
+    MODUL_KARTLARI.forEach((m) => {
+      const dersler = modulunDersleri(m.no);
       const total = dersler.length;
       const completed = dersler.filter(isDone).length;
       const pill = document.getElementById(m.pill);
@@ -173,7 +163,7 @@
     });
 
     const startedCount = document.getElementById('statStarted');
-    if (startedCount) startedCount.textContent = String(acik.filter(isDone).length);
+    if (startedCount) startedCount.textContent = String(LESSONS.filter(isDone).length);
   }
 
   /* Tamamlanmış ders kartlarını sırayla "damgala": küçük yıldız patlaması
@@ -189,28 +179,38 @@
     });
   }
 
+  /* Çocuğun sıradaki dersi (hero düğmesi oraya gider, başlıktaki modül
+     etiketi onun modülü). "Kaldığın yerden devam" eskiden hep Ders 1.1'e
+     gidiyordu; artık önce yarıda kalmış EN SON ders (devam_v1 t), yoksa
+     bitmemiş ilk ders (Arda, 2026-10-05: "mola verdikten sonra devam et
+     dediğimde kaldığım yerden devam etmiyor"). Hepsi bitmişse null.
+     AYNASI sunucuda (AI yardımcısı "nereden devam edeyim?" sorusunda: ai-sohbet
+     mesajlar.ts portalOzeti). Kural ya da düğme yazısı değişirse ikisi birlikte
+     değişir; ortak fikstür tests/fikstur/portal-devam.json (2026-10-21). */
+  function devamKaydi() {
+    let devam = {};
+    try { devam = JSON.parse(Store.get('devam_v1') || '{}') || {}; } catch (e) {}
+    return (l) => devam[l.on];
+  }
+  function siradakiDers() {
+    const kayit = devamKaydi();
+    const yarida = LESSONS.filter(l => kayit(l) && kayit(l).adim > 1 && kayit(l).adim < 9)
+      .sort((a, b) => (kayit(b).t || 0) - (kayit(a).t || 0))[0];
+    return yarida || LESSONS.find(l => !isDone(l)) || null;
+  }
+
+  /* Sayfadaki TEK parlayan şey hero düğmesi (odak.css), çocuk nereye
+     basacağını aramaz. */
   function initHeroCta() {
     const cta = document.getElementById('heroCta');
     if (!cta) return;
     const anyDone = LESSONS.some(isDone);
-    /* "Kaldığın yerden devam" eskiden hep Ders 1.1'e gidiyordu. Artık
-       bitmemiş ilk açık derse gider; sayfadaki TEK parlayan şey bu
-       (odak.css), çocuk nereye basacağını aramaz. */
-    /* Mola verip dönen çocuk EN SON çalıştığı derse ve adıma dönmeli (Arda,
-       2026-10-05: "mola verdikten sonra devam et dediğimde kaldığım yerden
-       devam etmiyor" — düğme bitmemiş ilk dersi açıyordu, son çalışılanı değil).
-       Önce: yarıda kalmış en son ders (devam_v1 t). Yoksa: bitmemiş ilk ders. */
-    let devam = {};
-    try { devam = JSON.parse(Store.get('devam_v1') || '{}') || {}; } catch (e) {}
-    const kayit = (l) => devam['l' + l.id.replace('_', '')];
-    const yarida = LESSONS.filter(l => l.open && kayit(l) && kayit(l).adim > 1 && kayit(l).adim < 9)
-      .sort((a, b) => (kayit(b).t || 0) - (kayit(a).t || 0))[0];
-    const sirada = yarida || LESSONS.find(l => l.open && !isDone(l));
+    const sirada = siradakiDers();
     if (sirada) {
       cta.href = sirada.href;
       /* Kaldığı ADIM da yazsın (lesson-engine devam_v1, 2026-10-04): ders
          açılınca çocuk zaten o adıma götürülüyor; düğme bunu önceden söyler. */
-      const d = kayit(sirada);
+      const d = devamKaydi()(sirada);
       const adim = d && d.adim > 1 ? d.adim : 0;
       cta.textContent = adim ? `Devam Et: Ders ${sirada.num} · Adım ${adim} →`
         : (anyDone ? `Devam Et: Ders ${sirada.num} →` : `Ders ${sirada.num}'e Başla →`);
@@ -220,10 +220,54 @@
     cta.classList.add('odak-simdi');
   }
 
+  /* Başlıktaki modül etiketi (yalnız geniş ekranda görünür). Eskiden
+     portal.html'de ilk modülün adı elle yazılıydı; Modül 2 ve 3 gelince
+     eskidi (2026-10-19 denetimi). Artık çocuğun sıradaki dersinin modülü,
+     hepsi bitmişse son dersin modülü: yeni çocukta yine ilk modülün adı. */
+  function modulEtiketi() {
+    const el = document.getElementById('modulEtiketi');
+    const ders = siradakiDers() || LESSONS[LESSONS.length - 1];
+    const m = ders && D.modul(ders.modul);
+    if (el && m) el.textContent = m.baslik;
+  }
+
+  /* Buluttan inen ilerleme (2026-10-21, tasarım eleştirisi Ö1): çekim eşzamansız
+     (learner.js → Sync.start → applySnapshot), başka cihazda ilerleyen çocuğun rozetleri
+     ve kaldığı yer sayfa açıldıktan SONRA inebiliyor. Eskiden portal yalnız açılışta
+     boyanıyordu: düğme sayfa yenilenene kadar ESKİ yeri gösteriyor, çocuğu yanlış derse
+     götürüyordu (AI yardımcısı ise sunucudaki kaydı okuyup başka yer söylüyordu). İlk
+     çekim bitince rozetler ya da kaldığı yer değiştiyse kartlar, ilerleme, düğme ve modül
+     etiketi yeniden boyanır; değişmediyse hiçbir şey (ilerleme çubuğu boşuna yeniden dolmasın). */
+  function bulutInince() {
+    const S = window.Sync;
+    if (!S || !S.ready || typeof S.ready.then !== 'function') return;
+    const imza = () => JSON.stringify(LESSONS.map((l) => Store.get(l.rozetAnahtari)).concat(Store.get('devam_v1')));
+    const once = imza();
+    S.ready.then(() => {
+      if (imza() === once) return;
+      renderLessons();
+      renderProgress();
+      initHeroCta();
+      modulEtiketi();
+    }, () => {});
+  }
+
+  /* Betik sayfanın sonunda, <main> hazır: kartlar ve modül etiketi HEMEN
+     kurulur. Böylece sonra yüklenen betikler (atolyem.js kendini son modül
+     kartının altına koyar) ve tarayıcının çapa kaydırması onları, elle
+     yazılı kartlar gibi, baştan bulur. DOMContentLoaded'daki çağrı yalnız
+     betik bir gün <head>'e taşınırsa iş görür. */
+  modulKartlariniKur();
+  modulEtiketi();
+
   document.addEventListener('DOMContentLoaded', () => {
+    modulKartlariniKur();
+    modulEtiketi();
     renderLessons();
     renderProgress();
     initHeroCta();
+    bulutInince();
+    capayaKaydir();
     celebrateCompleted();
     // Bilgi şeridi, modül kartları ve ders kartları görünüme girdikçe sırayla.
     if (window.Hareket) Hareket.belir('.portal-info-item, .module-card, .lesson-card');
@@ -232,15 +276,5 @@
     // 3B kart: LED'i koddaki delay(1000) ritmiyle yanar, o an çalışan satır vurgulanır.
     if (window.Hareket) Hareket.kart3b(document.getElementById('hero3b'),
       document.querySelector('.code-preview-body'), document.querySelector('.code-preview-status .led-dot'));
-
-    // Kilitli ("Yakında") kartlara tıklayınca sessizce hiçbir şey olmuyordu.
-    // Artık kart hafifçe sallanıyor ve kısa bir uyarı sesi çıkıyor.
-    document.getElementById('lessonGrid').addEventListener('click', (e) => {
-      const card = e.target.closest('.lesson-card.is-locked');
-      if (!card || !window.FX) return;
-      FX.sound('warn');
-      FX.shake(card);
-      FX.vibrate([14, 36, 14]);
-    });
   });
 })();

@@ -9,7 +9,7 @@
    Lesson'a özgü kalan kısımlar (Ders1.1: hotspot keşfi, canlı LED
    simülasyonu, video-player entegrasyonu, rozet zinciri; Ders1.2:
    statik devre şeması, "SEN YAP" görevleri) BİLEREK burada değil,
-   ilgili script.js / lesson-1-2.js dosyasında kalıyor — bunları da
+   ilgili ders betiğinde (bkz. script.js, bkz. lesson-1-2.js) kalıyor — bunları da
    tek motora sığdırmak, aralarındaki gerçek DOM farkını gizleyip
    kırılgan bir soyutlamaya dönüşürdü.
 
@@ -71,9 +71,11 @@ window.LessonEngine = (function () {
     const d = cfg && cfg.xpPrefix ? devamTumu()[cfg.xpPrefix] : null;
     if (d && d.adim) return d;
     /* devam_v1'den (2026-10-04) önce bitirilmiş ders: rozeti var ama kaydı
-       yok. Bitmiş sayılır — zaman makinesi (?adim) o derste de çalışsın. */
-    const m = cfg && /^l(\d)(\d)$/.exec(cfg.xpPrefix || '');
-    if (m && Store.get('badge_lesson_' + m[1] + '_' + m[2]) === 'earned') return { adim: cfg.totalSteps, enIleri: cfg.totalSteps };
+       yok. Bitmiş sayılır — zaman makinesi (?adim) o derste de çalışsın.
+       Rozet anahtarı ders listesinden (dersler.js): önekten /^l(\d)(\d)$/
+       ile çıkarmak 10. modülden sonra bozulurdu. */
+    const ders = cfg && window.Dersler ? Dersler.bul(cfg.xpPrefix) : null;
+    if (ders && Store.get(ders.rozetAnahtari) === 'earned') return { adim: cfg.totalSteps, enIleri: cfg.totalSteps };
     return null;
   }
   function devamYaz(adim) {
@@ -839,7 +841,7 @@ window.LessonEngine = (function () {
      kırmızı halka atar; sonra resim doğrusuna geçer, halka yeşile döner ve
      doğru yere kayar. Halkanın yeri Blender kamerasından (HATA_ISARET).
      Seri hız hatası motion design: bozuk işaretler akar, hız 115200'e
-     döner, yazı temizlenir. Ekranda hep TEK resim (lesson-1-2.js kararı).
+     döner, yazı temizlenir. Ekranda hep TEK resim (karar: bkz. lesson-1-2.js).
      Metinler WiringDiagram.ERROR_ITEMS'tan; hangileri derse uyar →
      cfg.hataSahneleri. */
   const HATA_ISARET = {"reversed":{"yanlis":[0.3808,0.1755],"dogru":[0.3808,0.1755]},"short":{"yanlis":[0.3553,0.5231],"dogru":[0.3808,0.1755]},"noresistor":{"yanlis":[0.6087,0.8263],"dogru":[0.5709,0.6282]},"wrongpin":{"yanlis":[0.5936,0.7641],"dogru":[0.5047,0.7851]}};

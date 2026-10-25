@@ -12,8 +12,12 @@
 /* ---------- Çerçeve: ders sayfasında yol gösteren olmayan her şey ---------- */
 
 /* Ders sekmeleri görünür (Arda 2026-09-28: "o üstteki dersleri de ekle"),
-   yalnızca var olan derslerle — 1.4+ HTML'den çıkarıldı. */
-/* Modül rozeti bilgi değil süs; başlıkta ders adı zaten yazıyor. */
+   yalnızca var olan derslerle: lesson-page.js onları ders listesinden
+   (dersler.js) üretir, HTML'de sekme yazılmaz (2026-10-19). */
+/* Başlık rozeti bilgi değil süs; başlıkta ders adı zaten yazıyor. Ders
+   sayfalarındaki modül rozeti hep gizli kaldığı için 2026-10-19'da HTML'den
+   de kalktı (elle yazılmış modül adları listeyle tutmuyordu); kural portaldaki
+   rozet için duruyor. */
 .header-badge { display: none; }
 /* Sol üstteki "Deneyap Atölyem" portala götürüyor ama düz yazı gibi duruyordu
    (Arda, 2026-10-07: "portala attığı belli değil"). Önünde geri oku, yanında

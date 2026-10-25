@@ -1,7 +1,7 @@
 /* ============================================================
    lesson-page.js — Ders sayfalarının ORTAK iskeleti (window.LessonPage)
    ============================================================
-   Ders 1.1 (`script.js`) ve Ders 1.2 (`assets/js/lesson-1-2.js`) ayrı
+   Ders 1.1 (`script.js`) ve Ders 1.2 (bkz. `assets/js/lesson-1-2.js`) ayrı
    dosyalar ve ÖYLE KALIYOR: iki dersin adım içerikleri (hotspot keşfi,
    canlı LED, video oynatıcı / devre şeması, "SEN YAP") gerçekten farklı
    ve lesson-engine.js'in başındaki not haklı — hepsini tek motora
@@ -25,6 +25,11 @@
 
    Burada duran şey bu tesisat. Derse özgü olan her şey ders dosyasında
    kalır; bu modül onu `setup()` seçenekleriyle içeri alır.
+
+   Ders LİSTESİNE bağlı iki ortak parça da burada (2026-10-19): üst ders
+   sekmeleri ve ders sonundaki "Sıradaki" kartı. İkisi de ders listesinin
+   tek kaynağından (assets/js/dersler.js, window.Dersler) üretilir; ders
+   HTML'inde ya da ders betiğinde başka bir dersin adı yazılmaz.
    ============================================================ */
 
 (function () {
@@ -141,6 +146,11 @@
       if (Object.prototype.hasOwnProperty.call(options, k)) cfg[k] = options[k];
     }
     if (window.UsbLink && UsbLink.init) UsbLink.init({ onChange: usbDurumDegisti });
+    /* Sayfa betiği veriyi okudu, LessonEngine.start() henüz çağrılmadı:
+       sekmelerin üretilip boyanacağı an tam bu (bkz. sekmeleriUret).
+       Sekmedeki bir hata dersi açılmaz hâle getirmesin (setup'tan sonra
+       start() gelir); DOMContentLoaded yine dener, hata orada görünür. */
+    try { sekmeleriBoya(); } catch (e) { if (window.console) console.error('[lesson-page] sekmeler boyanamadı', e); }
   }
 
   /* Ders dosyaları bu ikisini kendi adlarıyla da çağırıyor (ve
@@ -164,50 +174,99 @@
      açılıyor sanki." Her sayfa sekmeleri elle yazıyordu: 1.1'de 1.3 hep
      kilitli, 1.2'de 1.3 hep açıktı. Kural artık tek: bir ders, ondan
      önceki dersin rozeti kazanılmışsa açık. Rozet değişince (ders sonu,
-     buluttan senkron) yeniden boyanır. */
-  /* Sekmenin data-step'i bu listedeki SIRA (1'den): modül değişince "1.n" varsayımı
-     bozulmasın diye (Ders 2.1, 2026-10-06). Bir ders, listede kendinden öncekinin
-     rozetiyle açılır: 2.1'in önkoşulu 1.6. */
-  var DERSLER = [['1_1', 'index.html'], ['1_2', 'lesson-1-2.html'], ['1_3', 'lesson-1-3.html'],
-    ['1_4', 'lesson-1-4.html'], ['1_5', 'lesson-1-5.html'], ['1_6', 'lesson-1-6.html'],
-    ['2_1', 'lesson-2-1.html'], ['2_2', 'lesson-2-2.html'], ['3_1', 'lesson-3-1.html']];
-  var DERS_SAYFA = {};
-  DERSLER.forEach(function (d, i) { DERS_SAYFA[i + 1] = d[1]; });
-  function rozetVar(n) { var d = DERSLER[n - 1]; return !!(d && window.Store && Store.get('badge_lesson_' + d[0]) === 'earned'); }
-  function dersNo(n) { var d = DERSLER[n - 1]; return d ? d[0].replace('_', '.') : '1.' + n; }
+     buluttan senkron) yeniden boyanır.
+
+     Sekmelerin kendisi de artık elle yazılmıyor (2026-10-19, ders listesi
+     tek kaynakta: assets/js/dersler.js). Ders HTML'inde yalnız boş
+     #lessonList durur; burası onu bu sayfanın dersinin MODÜLÜNDEKİ
+     derslerle doldurur (Arda, 2026-10-06: modül modül). Sekmenin
+     data-step'i listedeki SIRA (1'den): modül değişince "1.n" varsayımı
+     bozulmasın diye (Ders 2.1). Bir ders, listede kendinden öncekinin
+     rozetiyle açılır: 2.1'in önkoşulu 1.6.
+
+     NE ZAMAN üretilir: "bu sayfanın dersi" (Dersler.sayfadaki) önce veri
+     dosyasına bakar, veri dosyası ise bu dosyadan SONRA yükleniyor; o
+     yüzden dosya başında değil, ilk boyamada üretilir. İlk boyama
+     setup()'ta: sayfa betiği veriyi okumuş, LessonEngine.start() henüz
+     çağrılmamış olur. Sayfa betikleri sekmelere start()'tan sonra
+     bakıyor (1.1: rozet gelince 2. sekmenin kilidini açarken onu arıyor),
+     yani sekme o anda yerinde. DOMContentLoaded'daki boyama yedek. */
+  function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  var sekmelerUretildi = false;
+  function sekmeleriUret() {
+    if (sekmelerUretildi || !window.Dersler) return;
+    var liste = document.getElementById('lessonList');
+    var bu = Dersler.sayfadaki();
+    if (!liste || !bu) return;
+    liste.innerHTML = '';
+    Dersler.modulDersleri(bu.modul).forEach(function (d) {
+      var el = document.createElement('div');
+      el.className = 'lesson-item' + (d === bu ? ' active' : '');
+      el.dataset.step = String(d.sira);
+      el.innerHTML = '<span class="lesson-num">' + kacis(d.no) + '</span>' +
+        '<span class="lesson-name">' + kacis(d.sekme) + '</span>';
+      liste.appendChild(el);
+    });
+    sekmelerUretildi = true;
+    // Şerit boş geliyordu, şimdi doldu: yapışkan sol panelin yeri tazelensin.
+    ustBarOlc();
+  }
+
   function sekmeleriBoya() {
+    sekmeleriUret();
     document.querySelectorAll('#lessonList .lesson-item').forEach(function (el) {
-      var n = parseInt(el.dataset.step, 10);
-      if (!n) return;
+      var d = window.Dersler ? Dersler.LISTE[parseInt(el.dataset.step, 10) - 1] : null;
+      if (!d) return;
+      var onceki = Dersler.onceki(d);
       var aktif = el.classList.contains('active');
-      var acik = aktif || n === 1 || rozetVar(n - 1) || !!(window.Yonetici && Yonetici.aktif('kilit'));
-      var bitti = rozetVar(n);
-      var num = el.querySelector('.lesson-num'), ad = el.querySelector('.lesson-name');
+      var acik = aktif || !onceki || Dersler.rozetVar(onceki) || !!(window.Yonetici && Yonetici.aktif('kilit'));
+      var bitti = Dersler.rozetVar(d);
       var yeni = document.createElement(acik && !aktif ? 'a' : 'div');
       yeni.className = 'lesson-item' + (aktif ? ' active' : '') + (acik ? '' : ' locked');
-      yeni.dataset.step = String(n);
-      if (el.id) yeni.id = el.id;
-      if (acik && !aktif) { yeni.href = DERS_SAYFA[n]; yeni.style.textDecoration = 'none'; }
-      yeni.innerHTML = '<span class="lesson-num">' + (num ? num.textContent : dersNo(n)) + '</span>' +
-        '<span class="lesson-name">' + (ad ? ad.textContent : '') + '</span>' +
+      yeni.dataset.step = String(d.sira);
+      if (acik && !aktif) { yeni.href = d.sayfa; yeni.style.textDecoration = 'none'; }
+      yeni.innerHTML = '<span class="lesson-num">' + kacis(d.no) + '</span>' +
+        '<span class="lesson-name">' + kacis(d.sekme) + '</span>' +
         (bitti ? '<span class="lesson-status"><svg class="icon"><use href="#icon-check"/></svg></span>'
                : (acik ? '' : '<span class="lock-icon"><svg class="icon"><use href="#icon-lock"/></svg></span>'));
       if (!acik) {
         yeni.addEventListener('click', function () {
-          if (window.showToast) showToast('Önce Ders ' + dersNo(n - 1) + '’i bitir.', 'warn');
+          if (window.showToast) showToast('Önce Ders ' + onceki.no + '’i bitir.', 'warn');
         });
       }
       el.replaceWith(yeni);
     });
   }
+  /* Bir dersin rozeti yazılınca ya da silinince (ders sonu, buluttan
+     senkron, hesap değişimi) yeniden boya. Anahtar adı Dersler'den. */
   if (window.Store && Store.subscribe) {
-    Store.subscribe(function (key) { if (String(key).indexOf('badge_lesson_') === 0) sekmeleriBoya(); });
+    Store.subscribe(function (key) {
+      if (window.Dersler && Dersler.LISTE.some(function (d) { return d.rozetAnahtari === key; })) sekmeleriBoya();
+    });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sekmeleriBoya);
   else sekmeleriBoya();
 
+  /* ---------- ders sonu "Sıradaki" kartı ----------
+     Son adımdaki rozet kartının altında sıradaki dersi tanıtan kesikli
+     kart. Ders 1.1-1.4'ün betikleri bunu elle yazıyordu, ders-sira.js
+     veriden (`ders.sonraki`); yeni ders gelince bir önceki dersin kartı
+     elle düzeltiliyordu. Artık tek yerden (2026-10-19): bağlantı, başlık
+     ("Modül N tamam!" geçişi ve son dersin başlığı dahil: öbür derslerin
+     hepsi bitmişse "Bütün dersleri bitirdin!", değilse "Son dersi
+     bitirdin!") ve metin Dersler.sonrakiBilgi'den. Biçim ders-sira.js'teki
+     kartın birebir aynısı. Sayfanın dersi bulunamazsa boş döner. */
+  function sonrakiKartHtml() {
+    var bilgi = window.Dersler ? Dersler.sonrakiBilgi(Dersler.sayfadaki()) : null;
+    if (!bilgi) return '';
+    return '<a class="next-teaser" href="' + bilgi.href + '" style="display:block; margin-top:14px; padding:14px 16px; border:2px dashed var(--color-primary); border-radius:var(--radius-md); text-decoration:none; color:inherit;">' +
+      '<strong>' + bilgi.baslik + ' →</strong><br>' + bilgi.metin + '</a>';
+  }
+
   window.LessonPage = {
     sekmeleriBoya: sekmeleriBoya,
+    sonrakiKartHtml: sonrakiKartHtml,
     setup: setup,
     stepReady: stepReady,
     step: step,

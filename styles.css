@@ -472,6 +472,16 @@ h1, h2, h3,
   gap: 12px;
   width: 100%;
 }
+/* Sekmeler HTML'de yazılmıyor: lesson-page.js onları ders listesinden
+   (assets/js/dersler.js) sayfa sonundaki betikler çalışınca üretir
+   (2026-10-19). Betikler yavaş gelirse ekran şerit boşken çizilir; dolunca
+   altındaki her şey 48px aşağı kayıyordu. Boşken seçili sekmenin boyu kadar
+   yer ayrılır (padding'i aşağıdaki .lesson-item.active kurallarıyla aynı
+   kırılımlarda değişir: 48px, 768px altı 52px, 480px altı 48px). Sekmeler
+   gelince kural düşer, yükseklik yine sekmelerden gelir. */
+.lesson-list:not(:has(.lesson-item)) { min-height: 48px; }
+@media (max-width: 768px) { .lesson-list:not(:has(.lesson-item)) { min-height: 52px; } }
+@media (max-width: 480px) { .lesson-list:not(:has(.lesson-item)) { min-height: 48px; } }
 
 .lesson-item {
   display: flex;
@@ -839,9 +849,9 @@ h1, h2, h3,
    Eskiden Adım 3'e girer girmez .connected ekleniyordu: kablo kendiliğinden
    takılıyor, kart yanıyordu — çocuk hiçbir şey yapmadan iş bitmiş
    görünüyordu. Artık iki durum var:
-     .usb-ready  → laptop + kablo görünür, fiş soketin ÜSTÜNDE asılı,
-                   GÜÇ ışığı SÖNÜK (bu dosyada #layer-plug'ın
-                   varsayılan transform'u zaten translateY(-20px)).
+     .usb-ready  → laptop + kablo görünür, fiş soketin ağzında asılı (2026-10-07'den
+                   beri port aşağıda: fiş soketin ALTINDA, ucu yukarı), GÜÇ ışığı
+                   SÖNÜK (#layer-plug'ın varsayılan transform'u translateY(24px)).
      .connected  → fiş yerine oturur, güç gelir, veri akışı başlar.
    İkincisi ancak çocuk iki ucu da gerçekten taktığını işaretleyince. */
 .usb-ready #layer-laptop { display: block; }
@@ -869,26 +879,45 @@ body[data-adim="1"]:not([data-kablo-goruldu]) #simulationBox #layer-kart, body[d
 }
 .connected #layer-kablo { opacity: 1; }
 
-/* Type-C Ucu: Kartın soketine tam girecek şekilde boyutlandırıldı. 2026-10-07'den beri port
-   aşağıda: fiş dikeyde çevrilir (ucu yukarı), soketin 20 px ALTINDA asılı durur, takılınca yukarı
-   kayar. Ucun üstü soket ağzının 9.4 px içinde. 2026-10-14 gerçek oranlı soket (BoardSVG.KONUM.usb:
-   46 birim = 27 px, ağız yerel y 17 → sahnede 186.6): fiş 34 px (viewBox 48, 0.708 px/birim),
-   ortası soketin ortası 170 → left 153; dilin üstü 2 birim = 1.4 px → top = 186.6 − 9.4 − 1.4 ≈ 176;
-   kablo ucu (#layer-kablo, y 209) fişin sapına (top + 33.3) oturur. */
+/* Type-C ucu (sol panel). 2026-10-07'den beri port aşağıda: fiş dikeyde çevrilir (scaleY(-1), ucu yukarı), soketin
+   ALTINDA asılı durur, takılınca yukarı kayar. Soket gerçek oranında (BoardSVG.KONUM.usb: 46 birim = 27.2 px; kart 90 px,
+   0.5921 px/birim; ağız yerel y 17 → sahnede 186.6). Fiş blender/fis_olcu.py B ölçüsünde, 3B ile aynı (2026-10-19, Arda:
+   "porta giren kısım çok büyük"; 2026-10-20: "kartın üstündeki type-c port gerçek type-c portu olsun"):
+   - Gövde 50 kart birimi = 29.6 px (soket 27.2; oran 1.09). viewBox 48 × 70 → s = 29.6 / 48 = 0.6167 px/birim; ortası
+     soketin ortası 170 → left = 170 − 14.8 = 155.2.
+   - Metal gerçek Type-C kabuğu: fis_olcu.py dil 34.25 × 42.5 kart birimi (viewBox birimi = 50/48 kart birimi) → 32.9 × 40.8
+     viewBox birimi = 20.3 × 25.2 px (ağız 42.95 birim = 25.4 px).
+   - scaleY(-1): viewBox y, kutuda top + (70 − y)·s'ye düşer. Sap ucu (y −1) kablonun ucunda kalır (#layer-kablo y 209.3;
+     kablo ve #layer-dataflow değişmez): top = 209.29 − 71·s = 165.5. Takılıyken metal 166.2..186.5 (soket 165.3..186.6),
+     gövde yüzü 186.5 (ağız 186.6): gerçek fiş gibi metalin TAMAMI soketin içinde.
+   - Asılıyken 24 px aşağıda: metalin ucu ağzın 3.6 px ≈ 6 kart birimi altında (20'de tam ağızdaydı).
+   Takılıyken metal (.lp-metal) görünmez: fiş kartın üstünde çizilir, metal kayarken söner (aşağıda). Fişi kartın altına
+   (z-index) almak denendi: kablo (#layer-kablo z 4) asılı fişin gövdesinin üstünden geçiyordu. */
 #layer-plug {
   z-index: 4;
   position: absolute;
-  left: 153px;
-  top: 176px;
-  width: 34px;
+  left: 155.2px;
+  top: 165.5px;
+  width: 29.6px;
   height: auto;
-  transform: translateY(20px) scaleY(-1);
+  transform: translateY(24px) scaleY(-1);
   transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.4));
   pointer-events: none;
   display: none;
 }
 .connected #layer-plug { transform: translateY(0) scaleY(-1); display: block; }
+/* Metal kayarken söner (T5 incelemesi §5 öneri 2, 2026-10-21). Kayma 0.7 sn ama hızlı başlar (yukarıdaki eğri): ucu ağza
+   ≈ 25 ms'de varır, metalin tamamı ≈ 250 ms'de soketin içindedir. Eskiden 0.45 sn bekleyip sönüyordu, metal ≈ 0.4 sn
+   soketin üstünde çiziliyordu. 0.03 sn gecikme + 0.2 sn: metal ağza girdikçe söner. Ölçü (soketin içine girmiş ama
+   üstte çizilen metal, tam metal × sn): 0.40 → 0.02 (incelemenin önerdiği .25s ease .15s ile 0.12). Çekilince 0.12 sn'de
+   geri gelir (çıkarken de ölçüldü; yavaşlatmak düzeltmiyor). */
+#layer-plug .lp-metal { transition: opacity 0.12s ease; }
+.connected #layer-plug .lp-metal { opacity: 0; transition: opacity 0.2s ease 0.03s; }
+@media (prefers-reduced-motion: reduce) {
+  /* Fiş de kaymaz (T5 incelemesi Minor 6): yalnız metal anında sönüyor, metalsiz gövde 0.7 sn kayarak geliyordu. */
+  #layer-plug, #layer-plug .lp-metal, .connected #layer-plug .lp-metal { transition: none; }
+}
 
 /* Veri akışı topu #layer-kablo'daki kablo eğrisi (2026-10-14: "M135.08 364.93 C 164.83 368.83
    170 279 170 209") üzerinden, uzunluğa göre eşit aralıkla örneklendi — elle tahmin edilmedi.

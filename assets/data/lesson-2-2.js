@@ -7,18 +7,13 @@
    1.6 ile aynı sapma, Özgür'e Issue #1'de soruldu (2026-10-07).
    Kod dk .ino ile satır satır aynı (BU KOD NE YAPAR bloğu + KAVRAM yorumları + kod; dk'nin uzun
    başlık bloğu ve SEN YAP yorumları 1.6/2.1'deki gibi ekranda yok).
-   Adım 5: Seri Monitör sahnesi kurulum-sahne.js SAHNELER.seriTrafik (KIRMIZI/YESIL/SARI, 4/3/1 sn). */
+   Adım 5: Seri Monitör sahnesi kurulum-sahne.js SAHNELER.seriTrafik (KIRMIZI/YESIL/SARI, 4/3/1 sn).
+   Kimlik (numara, modül, ad, rozet adı, XP öneki, quiz/rozet anahtarı, sıradaki ders)
+   assets/js/dersler.js'te; bu dosya yalnız dersin içeriğini taşır. */
 window.LESSON_DATA_2_2 = {
-  "xpPrefix": "l22",
-  "quizStorageKey": "quiz_lesson_2_2_passed",
   "ders": {
-    "no": "2.2",
-    "modul": 2,
-    "ad": "Trafik Lambası Rengini Yazsın",
-    "rozet": "Sekizinci Kıvılcım",
     "rozetAlt": "Deneyap Atölyem - Trafik Lambası Rengini Yazsın dersini başarıyla tamamladın! Lamban artık rengini söylüyor.",
     "kutlamaAlt": "Ders 2.2 tamamlandı: trafik lamban hangi renkte olduğunu ekrana yazıyor!",
-    "sonraki": { "href": "lesson-3-1.html", "label": "Ders 3.1", "baslik": "Modül 2 tamam! Sıradaki: Ders 3.1, Buton", "metin": "Kartın konuşmayı öğrendi. Şimdi dinlemeyi öğrenecek: butona basınca LED yansın." },
     "trafikModulu": true,
     "seriSahne": "seriTrafik",
     "ledSirasi": [

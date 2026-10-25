@@ -2,10 +2,9 @@
    DENEYAP MINI v2 KART — TEK KAYNAK stilleri
    ============================================================
    assets/js/board-svg.js'in ürettiği <g> içeriğinin stilleri.
-   Ders 1.1 (index.html) ve Ders 1.2 (lesson-1-2.html) ikisi de bu
-   dosyayı yükler — kart iki yerde de birebir aynı görünsün diye
-   sınıflar buraya toplandı (eskiden wiring-diagram.css'te, sadece
-   ders 1.2 tarafından yükleniyordu).
+   Bütün ders sayfaları bu dosyayı yükler — kart her derste birebir
+   aynı görünsün diye sınıflar buraya toplandı (eskiden
+   wiring-diagram.css'te, sadece Ders 1.2'nin sayfası yüklüyordu).
    ============================================================ */
 
 /* Marka yazisi kartin ORTA seridinde kalmali; buyuk punto pin

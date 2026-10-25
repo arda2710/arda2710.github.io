@@ -1,13 +1,14 @@
 /* ============================================================
    DERS EKLERİ — çocuğu nazikçe tutan küçük anlar (plan Aşama 4, 2026-10-05)
    ============================================================
-   Dört ders sayfasında, motorun (lesson-engine.js) dışından, yalnız
+   Bütün ders sayfalarında, motorun (lesson-engine.js) dışından, yalnız
    OKUYARAK çalışır; ders mantığına ve kapılara dokunmaz.
    1. Yakın hedef: adım değişince XP kutusunun altında kısa bir pil:
       "Sv.3'e 40 XP · sonraki adım +10". Hedef uzakta değil, hemen önünde.
    2. (Mola noktası 2026-10-06'da kalktı — Arda: "mola ver sistemi de kalksın".)
    3. Merak kancası: son adımdaki "Sıradaki ders" kartına bir merak
-      sorusu ve "ilk adımı şimdi gör (1 dk)" çağrısı eklenir.
+      sorusu ve "ilk adımı şimdi gör (1 dk)" çağrısı eklenir. Soru,
+      sıradaki dersin satırında (dersler.js `merak`); son derste yok.
    4. Gerçek mucit fotoğrafı: son adımda "kartında LED yanarken bir
       fotoğraf çek" — küçültülüp YALNIZ bu tarayıcıya, HESAP BAŞINA
       kaydedilir (mucit_foto_v1:<öğrenci>; senkrona gitmez), portalda
@@ -20,24 +21,19 @@
   var L = window.LessonEngine;
   if (!L || !document.getElementById('stepTitle')) return;
 
-  var MERAK = {
-    l11: 'Kartın içindeki LED yerine, masana kendi taktığın bir LED’i yakabilir misin?',
-    l12: 'LED’i hızlandırırsan bir yerden sonra gözün sönmeyi göremez. O hız ne kadar?',
-    l13: 'İki LED’i aynı anda, biri yanarken öteki sönecek şekilde çalıştırabilir misin?',
-    l14: 'Dört LED’in arasında ışığı bir uçtan öbür uca koşturabilir misin?',
-    l15: 'Bir trafik lambası modülüyle kavşaktaki ışıkları sen yönetebilir misin?',
-    l16: 'Kartın sana ne yaptığını bilgisayar ekranına yazabilir mi?',
-    l21: 'Trafik lambası hangi renkte olduğunu ekrana kendisi yazabilir mi?',
-    l22: 'Kart seni dinleyebilir mi? Butona basınca LED’i sen yak.'
-  };
-
-  // Ders kimliği (l11…l14): her sayfa yalnız kendi veri dosyasını yükler.
-  function dersOn() {
-    var v = window.LESSON_DATA_3_1 || window.LESSON_DATA_2_2 || window.LESSON_DATA_2_1 || window.LESSON_DATA_1_6 || window.LESSON_DATA_1_5 || window.LESSON_DATA_1_4 || window.LESSON_DATA_1_3 ||
-      window.LESSON_DATA_1_2 || window.LESSON_DATA_1_1;
-    return v && v.xpPrefix;
+  /* Ders kimliği ders listesinden (dersler.js): her sayfa yalnız kendi veri
+     dosyasını yükler, Dersler.sayfadaki() onu bulur. Dosya başında DEĞİL,
+     ilk kullanımda okunur (Dersler'in kuralı: veri dosyası sonra yüklenir;
+     betik sırası bir gün değişirse kimlik sessizce adrese ya da boşa
+     düşmesin). on(): XP ve fotoğraf öneki (l11…). merak(): son adımdaki
+     kart SIRADAKİ dersi tanıtır, merak sorusu da onun satırında. */
+  var kimlikBellek = null;
+  function kimlik() {
+    if (!kimlikBellek && window.Dersler) kimlikBellek = Dersler.sayfadaki();
+    return kimlikBellek;
   }
-  var ON = dersOn();
+  function on() { var k = kimlik(); return k ? k.on : ''; }
+  function merak() { var k = kimlik(), s = k && Dersler.sonraki(k); return (s && s.merak) || ''; }
 
   /* atolyem.js fotoAnahtari ile AYNI anahtar. */
   function fotoAnahtari() {
@@ -54,7 +50,7 @@
     var per = FX.XP_PER_LEVEL || 100, xp = FX.xp(), lv = FX.level();
     var kalan = per - (xp % per);
     // Adım XP'si o adıma VARINCA verilir: gösterilen, bir sonrakinin ödülü.
-    var bu = adim < L.totalSteps && !(FX.claimed && FX.claimed(ON + '_step_' + (adim + 1))) ? 10 : 0;
+    var bu = adim < L.totalSteps && !(FX.claimed && FX.claimed(on() + '_step_' + (adim + 1))) ? 10 : 0;
     if (!pil) {
       pil = document.createElement('div');
       pil.className = 'yakin-hedef'; pil.setAttribute('role', 'status');
@@ -73,12 +69,15 @@
   function sonAdim() {
     var alan = document.getElementById('interactiveArea');
     if (!alan) return;
+    var ON = on(), MERAK = merak();
     var teaser = alan.querySelector('a.next-teaser');
-    if (teaser && MERAK[ON] && !alan.querySelector('.merak-kanca')) {
-      teaser.insertAdjacentHTML('afterbegin', '<span class="merak-kanca"><img class="fx-ikon" src="assets/img/fx/fx-ampul.webp" alt="" aria-hidden="true" draggable="false"> ' + MERAK[ON] + '</span>');
-      teaser.insertAdjacentHTML('beforeend', '<span class="merak-cagri">İlk adımı şimdi gör (1 dk) →</span>');
+    if (teaser && MERAK && !alan.querySelector('.merak-kanca')) {
+      teaser.insertAdjacentHTML('afterbegin', '<span class="merak-kanca"><img class="fx-ikon" src="assets/img/fx/fx-ampul.webp" alt="" aria-hidden="true" draggable="false"> ' + MERAK + '</span>');
+      // Baştaki boşluk: ortak kartta metinden sonra boşluk yok, çağrı metne yapışmasın.
+      teaser.insertAdjacentHTML('beforeend', ' <span class="merak-cagri">İlk adımı şimdi gör (1 dk) →</span>');
     }
-    if (alan.querySelector('.mucit-foto')) return;
+    // Kimliksiz sayfada fotoğraf 'null'/'' anahtarına yazılmasın.
+    if (!ON || alan.querySelector('.mucit-foto')) return;
     var foto = {};
     try { foto = JSON.parse(localStorage.getItem(fotoAnahtari()) || '{}') || {}; } catch (e) {}
     var kutu = document.createElement('div');

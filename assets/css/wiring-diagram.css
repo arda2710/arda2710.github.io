@@ -65,8 +65,9 @@
    yani "80vh + 238px" hicbir ekranda goruntuye sigmiyordu ve Geri/Ileri
    cubugu hep ekranin altinda kaliyordu (Arda: "ileri dediginde
    animasyonda ne degistigini anlamiyorum cunku scrollbar biraz asagida").
-   --wd-ust SABIT YAZILMAZ: lesson-1-2.js kutunun offsetTop'unu olcup
-   yaziyor (bkz. heroYuksekligiAyarla). Hero'nun kendi yuksekligi kendi
+   --wd-ust SABIT YAZILMAZ: devre semasi olan her ders betigi kutunun
+   offsetTop'unu olcup yaziyor (bkz. lesson-1-2.js heroYuksekligiAyarla).
+   Hero'nun kendi yuksekligi kendi
    offsetTop'unu etkilemedigi icin geri besleme dongusu olusmaz, ve ust
    bar/baslik yarin degisirse olcu kendini duzeltir. */
 .wiring-hero {
@@ -1080,9 +1081,11 @@
 .wd-svg.is-kartsiz .wd-data { display: none; }
 
 #wd-usb-plug { transition: transform .55s cubic-bezier(0.34, 1.56, 0.64, 1); }
-/* Takılı değil = fiş soketten DIŞARI (sola) çekilmiş; kablo eğrisi .wd-usb-off'ta aynı yere (x 2)
-   biter. Eskiden translateY(-14px) idi: yatay kartta fişi yana kaydırıyordu, sokette kalıyordu. */
-.wd-svg.is-unplugged #wd-usb-plug { transform: translateX(-24px); }
+/* Takılı değil = fiş soketten DIŞARI (sola) çekilmiş; kablo eğrisi .wd-usb-off'ta aynı yere (x −6
+   = kablonun takılı ucu 34 − 40) biter. Eskiden translateY(-14px) idi: yatay kartta fişi yana kaydırıyordu, sokette kalıyordu.
+   2026-10-20 gerçek Type-C: metal 34.25 boyunda ve takılıyken tamamı sokette; −24'te 10 birimi hâlâ içerideydi.
+   −40'ta ucu ağızdan 5.75 dışarıda (3B'deki çekik fiş gibi tamamen çıkmış). */
+.wd-svg.is-unplugged #wd-usb-plug { transform: translateX(-40px); }
 
 @media (prefers-reduced-motion: reduce) {
   #wd-usb-plug { transition: none; }
@@ -1138,8 +1141,8 @@
    Yer SAHNEDEN degil, kutunun USTUNDEKI dolgulardan alindi: olculdu,
    hero'nun offsetTop'u 191px ama basligin kendisi yalnizca 28px —
    gerisi ust uste binmis dolgu ve margin. Hicbir yazi kuculmedi.
-   Bu dosya yalnizca lesson-1-2.html'de yuklendigi icin degisiklik
-   Ders 1.1'e ve portala dokunmaz. */
+   Bu dosyayi yalniz devre semasi olan ders sayfalari yukler; Ders 1.1
+   ve portal yuklemedigi icin degisiklik onlara dokunmaz. */
 .panel:has(.wiring-hero) { padding-top: 8px; }
 .step-content:has(.wiring-hero) > h2 { margin-bottom: 4px; }
 .wiring-hero { margin-top: 0; }

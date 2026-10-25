@@ -10,10 +10,10 @@
      takılıyken alt GND sütununda tek boş delik var ve orada birinci siyah
      kablo duruyor. İkinci direncin ucu, birinci direncin GND'ye giden
      sütununa kısa bir kabloyla bağlanır — aynı sütun bağlıdır (1.2). Kablo
-     sayısı yine 4 (dk malzeme listesi). */
+     sayısı yine 4 (dk malzeme listesi).
+   Kimlik (numara, modül, ad, rozet adı, XP öneki, quiz/rozet anahtarı, sıradaki ders)
+   assets/js/dersler.js'te; bu dosya yalnız dersin içeriğini taşır. */
 window.LESSON_DATA_1_4 = {
-  "xpPrefix": "l14",
-  "quizStorageKey": "quiz_lesson_1_4_passed",
   "materials": {
     "icon": "icon-box",
     "items": [

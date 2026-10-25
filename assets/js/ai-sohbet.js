@@ -10,6 +10,8 @@
    `ai-sohbet`e İSTEK KİMLİĞİ gönderir — metin değil: { token, dersId, adim,
    istek, yanitlar, gecmis }. Sorunun metnini sunucu kendi kopyasından kurar
    (supabase/functions/ai-sohbet/promptlar.ts), modelin cevabı akarak gelir.
+   Robotun tanıtımındaki "Nasıl çalıştığını gör" istek ATMAZ: panel yerel bir
+   açıklama gösterir (tanit, 2026-10-21).
 
    YAZI KUTUSU YOK. AI soru sorarsa çocuk dört hazır düğmeyle cevaplar:
    Evet / Hayır / Bilmiyorum / Anlamadım. Sorusuz cevapta yalnız "Anlamadım".
@@ -35,11 +37,25 @@
     bulut: 'AI yardımcısı için internet bağlantısı ve giriş gerekli.',
     giris: 'AI yardımcısıyla konuşmak için önce giriş yap.',
     'belirtec-gecersiz': 'Oturumun bitmiş. Yeniden giriş yapınca devam edebilirsin.',
+    /* Yönetici paneli (2026-10-24): sunucu hesabı reddediyor. İkisi de oturumu
+       belirtec-gecersiz gibi kapatır, giriş ekranı nedene göre konuşur. */
+    'hesap-donduruldu': 'Bu hesap donduruldu.',
+    'hesap-yok': 'Bu hesap artık yok. Yeni hesap açabilirsin.',
     'gunluk-hak-bitti': 'Bugünlük 10 hakkın bitti. Yarın yine sorabilirsin.',
     'genel-hak-bitti': 'AI yardımcısı bugün çok soru cevapladı. Yarın tekrar dene.',
     'gecersiz-istek': 'Bu soruyu şu an gönderemedim. Sayfayı yenileyip tekrar dene.',
     'ai-hata': 'Şu an cevap veremiyorum. Biraz sonra tekrar dene.'
   };
+  /* Oturumu kapatan kodlar ve düğmelerinin yazısı: dondurulmuş hesap giremez
+     ("Giriş yap" yanıltır), silinmiş hesap yenisini açar. */
+  var OTURUM_KAPATAN = {
+    'belirtec-gecersiz': 'Giriş yap',
+    'hesap-donduruldu': 'Tamam',
+    'hesap-yok': 'Yeni hesap aç'
+  };
+  function kapatan(kod) {
+    return Object.prototype.hasOwnProperty.call(OTURUM_KAPATAN, kod) ? OTURUM_KAPATAN[kod] : null;
+  }
 
   var kok = null, liste = null, cevapKutu = null, hakEl = null;
   var oturum = null;          // { dersId, adim, istek, baslik, yanitlar: [], gecmis: [] }
@@ -47,11 +63,13 @@
   var son = null;             // en son hazırlanan istek (belirteçsiz), teşhis/test için
 
   /* ---------- nerede? ---------- */
+  /* Ders kimliği Dersler'den (assets/js/dersler.js): sayfanın yüklediği ders
+     verisi, yoksa adres. Dersin tireli numarası (sunucudaki promptlar.ts
+     anahtarı, tools/ai-promptlar.mjs de aynı alanı kullanır); ders sayfası
+     değilse 'portal'. Panel açılırken sorulur: o anda bütün betikler yüklü. */
   function dersKimligi() {
-    var ad = (location.pathname || '').split('/').pop() || 'index.html';
-    if (/^portal\.html$/i.test(ad)) return 'portal';
-    var m = /^lesson-(\d+-\d+)\.html$/i.exec(ad);
-    return m ? m[1] : '1-1';   // index.html (ya da kök "/") = Ders 1.1
+    var d = window.Dersler && Dersler.sayfadaki();
+    return d ? d.tireli : 'portal';
   }
   function adimNo(dersId) {
     if (dersId === 'portal') return 0;
@@ -159,21 +177,26 @@
     var k = document.createElement('div');
     k.className = 'ai-sohbet-hata';
     var p = document.createElement('p');
-    p.textContent = MESAJ[kod] || MESAJ['ai-hata'];
+    p.textContent = Object.prototype.hasOwnProperty.call(MESAJ, kod) ? MESAJ[kod] : MESAJ['ai-hata'];
     k.appendChild(p);
     var eylem = null;
-    if ((kod === 'giris' || kod === 'belirtec-gecersiz') && window.LearnerUI && LearnerUI.openGate) {
+    if ((kod === 'giris' || kapatan(kod)) && window.LearnerUI && LearnerUI.openGate) {
       eylem = document.createElement('button');
       eylem.className = 'ai-sohbet-giris';
-      eylem.textContent = 'Giriş yap';
+      eylem.textContent = kapatan(kod) || 'Giriş yap';
       eylem.addEventListener('click', function () {
         kapatPanel();
         /* Belirteç bitmişse oturumu düzgün kapat (learner.js expire): giriş
-           ekranı "oturumun kapandı" der ve kullanıcı adı hazır gelir. */
-        if (kod === 'belirtec-gecersiz' && window.Learner && Learner.expire && Learner.isActive()) Learner.expire();
+           ekranı "oturumun kapandı" der ve kullanıcı adı hazır gelir. Neden
+           de gider: dondurulan hesapta "Hesabın donduruldu", silinende yeni
+           hesap ekranı. */
+        if (kapatan(kod) && window.Learner && Learner.expire && Learner.isActive()) Learner.expire(kod);
         else LearnerUI.openGate();
       });
-    } else if (kod === 'ai-hata' || kod === 'gecersiz-istek') {
+    } else if (kod === 'ai-hata' || kod === 'gecersiz-istek' || kod === 'islem-basarisiz') {
+      /* islem-basarisiz (2026-10-24 inceleme bulgusu): sunucu hesap satırını okuyamadı
+         (_shared/oturum.ts, 500). Geçici bir veritabanı hatası: ai-hata gibi metin
+         (MESAJ'da yok → ai-hata metni) ve "Tekrar dene"; oturum KAPANMAZ. */
       eylem = document.createElement('button');
       eylem.className = 'ai-sohbet-tekrar';
       eylem.textContent = 'Tekrar dene';
@@ -301,6 +324,32 @@
     gonder();
   }
 
+  /* Tanıtım ("Nasıl çalıştığını gör", 2026-10-21): İSTEK ATMAZ. Eskiden 'takildim'
+     gönderiyordu: yeni hesabın ilk ekranında (Ders 1.1 Adım 1 ya da portal) çocuğun
+     ağzından "Bu adımda takıldım" balonu çıkıyor, günlük hak harcanıyor ve cevap o
+     adımla ilgisiz geliyordu (kök neden K4). Panel nasıl çalıştığını yerel bir balonla
+     anlatır; "Tamam" paneli kapatır. Süren bir sohbet varsa bozulmaz. */
+  var TANITIM = 'Bir yerde takılırsan köşedeki bu yuvarlak düğmeye bas ve **Evet, takıldım** de. ' +
+    'Ben bulunduğun yere bakar, sana tek tek soru sorarım. Sen yazmazsın: **Evet**, **Hayır**, ' +
+    '**Bilmiyorum** ya da **Anlamadım** düğmesine basarsın. Günde 10 mesaj hakkın var.';
+  function tanit() {
+    kur();
+    if (istekte) { ac(); return; }
+    oturum = null;
+    liste.innerHTML = '';
+    cevapKutu.innerHTML = '';
+    hakEl.textContent = '';
+    ac();
+    balon('ai', bicimle(TANITIM));
+    var tamam = document.createElement('button');
+    tamam.type = 'button';
+    tamam.className = 'ai-sohbet-cevap ai-sohbet-tamam';
+    tamam.textContent = 'Tamam';
+    tamam.addEventListener('click', kapatPanel);
+    cevapKutu.appendChild(tamam);
+    try { tamam.focus({ preventScroll: true }); } catch (e) {}
+  }
+
   /* Açılış hareketi CSS'te (ai-sohbet.css, reduced-motion'da kapalı): durum gecikmez. */
   /* Panel açılınca odak panele, kapanınca onu açan öğeye döner. */
   var oncekiOdak = null;
@@ -325,6 +374,7 @@
 
   window.AiSohbet = {
     baslat: baslat,
+    tanit: tanit,
     kapat: kapatPanel,
     get acik() { return !!kok && !kok.hidden; },
     /* Son hazırlanan isteğin belirteçsiz kopyası + durum ('gonderildi' | 'bulut' | 'giris'):

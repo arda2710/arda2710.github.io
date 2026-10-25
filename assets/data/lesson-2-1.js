@@ -7,18 +7,13 @@
    birebir: 1 LED, 1 direnç, 2 jumper. dk "dk0020 devren duruyorsa sökme" der; 1.6'dan gelen
    çocuğun trafik lambası modülü bağlıysa onunla da olur (kırmızı ışığı R → D5).
    Adım 5: Seri Monitör'ü açmayı motion design sahnesi gösterir (kurulum-sahne.js SAHNELER.seri);
-   etkileşimli monitör paneli YOK (Arda 2026-10-05: ders içi alet paneli istemiyor). */
+   etkileşimli monitör paneli YOK (Arda 2026-10-05: ders içi alet paneli istemiyor).
+   Kimlik (numara, modül, ad, rozet adı, XP öneki, quiz/rozet anahtarı, sıradaki ders)
+   assets/js/dersler.js'te; bu dosya yalnız dersin içeriğini taşır. */
 window.LESSON_DATA_2_1 = {
-  "xpPrefix": "l21",
-  "quizStorageKey": "quiz_lesson_2_1_passed",
   "ders": {
-    "no": "2.1",
-    "modul": 2,
-    "ad": "LED Durumunu Seri Monitör'e Yaz",
-    "rozet": "Yedinci Kıvılcım",
     "rozetAlt": "Deneyap Atölyem - Seri Monitör dersini başarıyla tamamladın! Kartın artık sana ne yaptığını söylüyor.",
     "kutlamaAlt": "Ders 2.1 tamamlandı: kartın bilgisayara yazı gönderdi!",
-    "sonraki": { "href": "lesson-2-2.html", "label": "Ders 2.2", "baslik": "Sıradaki: Ders 2.2, Trafik Lambası Rengini Yazsın", "metin": "Kartın konuşmayı öğrendi. Şimdi trafik lambası hangi renkte olduğunu ekrana yazacak." },
     "seriSahne": true,
     "ledSirasi": [
       { "pin": "D5", "renk": { "kapali": "#7A2A24", "yanik": "#FF3B26", "isik": "#FF5A45" } }

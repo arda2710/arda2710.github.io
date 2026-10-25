@@ -4,6 +4,7 @@
       let arduinoDownloadUnlocked = false;
       let stepsData = null;
       let parcaAyari = null;   // Adım 3 parça kartları (LESSON_DATA_1_1.parcalar)
+      let kimlik = null;       // ders listesindeki satır (dersler.js): XP öneki, rozet/quiz anahtarı, sıra
 
       function startLEDSimulation(delayMs) {
         if (ledInterval) clearInterval(ledInterval);
@@ -191,31 +192,31 @@
               <div class="callout"><svg class="icon callout-icon"><use href="#icon-brain"/></svg><span>Bir soru seçip AI yardımcınla konuştuktan sonra <strong>İleri</strong> butonuyla rozetini almaya geçebilirsin.</span></div>
             </div>`;
         } else if (currentStep === 9) {
+          // Rozet adı, anahtarı ve "Sıradaki" kartı ders listesinden (dersler.js);
+          // kart bütün derslerde ortak (LessonPage.sonrakiKartHtml ← Dersler.sonrakiBilgi).
           interactiveArea.innerHTML = `
             <div class="badge-card">
               <img class="badge-medal" src="assets/img/rozet/ders-1-1.webp" alt="" draggable="false">
-              <h3 style="color: var(--color-primary);">İlk Kıvılcım Rozeti</h3>
+              <h3 style="color: var(--color-primary);">${kimlik.rozet} Rozeti</h3>
               <p style="font-size: 12px; color: var(--color-text-muted); margin-top: 4px;">Deneyap Atölyem - Dahili LED Modülünü Başarıyla Tamamladın!</p>
             </div>
-            <a class="next-teaser" href="lesson-1-2.html" style="display:block; margin-top:14px; padding:14px 16px; border:2px dashed var(--color-primary); border-radius:var(--radius-md); text-decoration:none; color:inherit;">
-              <strong style="color: var(--color-primary);"><img class="fx-ikon" src="assets/img/fx/fx-kilit.webp" alt="" aria-hidden="true" draggable="false"> Sıradaki: Ders 1.2</strong><br>
-              Kendi LED'ini devreye bağlayıp yakacaksın. Hazır mısın? →
-            </a>
+            ${LessonPage.sonrakiKartHtml()}
           `;
-          const firstTime = Store.get('badge_lesson_1_1') !== 'earned';
-          Store.set('badge_lesson_1_1', 'earned');
-          unlockLesson12(true);
+          const firstTime = Store.get(kimlik.rozetAnahtari) !== 'earned';
+          Store.set(kimlik.rozetAnahtari, 'earned');
+          unlockNextLesson(true);
 
           if (window.FX) {
             // Dersin finali: tam ekran kutlama + fanfar + 100 XP.
-            FX.awardOnce('l11_badge', 100, 'XP', document.querySelector('.badge-medal'));
+            FX.awardOnce(kimlik.on + '_badge', 100, 'XP', document.querySelector('.badge-medal'));
+            const sonrakiDers = Dersler.sonraki(kimlik);   // kilidi açılan ders
             FX.celebrate({
               emoji: '🏅',
               nesne: 'rozet/ders-1-1',   // derse özel rozet (blender/ders-rozet.py)
-              title: 'İlk Kıvılcım Rozeti!',
+              title: kimlik.rozet + ' Rozeti!',
               sub: firstTime
-                ? 'Ders 1.1 tamamlandı. <strong>Ders 1.2</strong> kilidi açıldı!'
-                : 'Rozetin cebinde. Ders 1.2 seni bekliyor!',
+                ? `Ders 1.1 tamamlandı. <strong>Ders ${sonrakiDers.no}</strong> kilidi açıldı!`
+                : `Rozetin cebinde. Ders ${sonrakiDers.no} seni bekliyor!`,
               confetti: 160,
               duration: 3800
             });
@@ -286,13 +287,15 @@
 
       // celebrateIt: sadece dersin 9. adımına GERÇEKTEN ulaşıldığında true.
       // Sayfa yenilendiğinde (rozet zaten kazanılmışken) sessizce açılır.
-      function unlockLesson12(celebrateIt) {
+      function unlockNextLesson(celebrateIt) {
         // Sekme kilidi artık ortak kuralda (lesson-page.js sekmeleriBoya,
         // rozet yazılınca kendiliğinden yeniden boyanır). Burada yalnızca
-        // kilidin ilk açılış kutlaması kaldı.
-        const wasLocked = !!document.querySelector('#lessonList .lesson-item.locked[data-step="2"]');
+        // kilidin ilk açılış kutlaması kaldı. Sekmenin data-step'i dersin
+        // listedeki sırası: sıradaki dersin sekmesi Dersler.sonraki'den.
+        const sekme = '#lessonList .lesson-item[data-step="' + Dersler.sonraki(kimlik).sira + '"]';
+        const wasLocked = !!document.querySelector(sekme + '.locked');
         if (window.LessonPage) LessonPage.sekmeleriBoya();
-        const item = document.querySelector('#lessonList .lesson-item[data-step="2"]');
+        const item = document.querySelector(sekme);
         if (item && celebrateIt && wasLocked && window.FX) {
           setTimeout(() => FX.unlocked(item, { flash: false }), 900);
         }
@@ -328,6 +331,11 @@
         /* "3B çevir" düğmesi 2026-10-04'te kalktı: sahnenin kendisi 3B
            (assets/js/kart-sahne3b.js), "Hareket ettir" ile çevriliyor. */
 
+        /* Dersin kimliği (XP öneki, quiz/rozet anahtarı, sıradaki ders) ders
+           listesinden (dersler.js), veride yazılmaz. Veri dosyası bu betikten
+           önce yüklendi; Dersler.sayfadaki() onu bulur. */
+        kimlik = Dersler.sayfadaki();
+        const sonraki = Dersler.sonrakiBilgi(kimlik);
         const data = window.LESSON_DATA_1_1;
         stepsData = data.stepsData;
         parcaAyari = data.parcalar || null;
@@ -344,15 +352,15 @@
 
         LessonEngine.init({
           // Son adımda İleri → sıradaki ders (lesson-engine.js changeStep).
-          nextLesson: { href: 'lesson-1-2.html', label: "Sıradaki derse geç: Ders 1.2" },
-          xpPrefix: data.xpPrefix,
+          nextLesson: { href: sonraki.href, label: sonraki.label },
+          xpPrefix: kimlik.on,
           /* Kaldığın yerden devam (lesson-engine devam_v1): kablo takılı, video
              izlenmiş, kod yüklü sahne geri gelir. */
           devamHazirla: function (enIleri) {
             if (enIleri > 3) UsbLink.geriYukle();
             if (enIleri > 4) { window.simComplete = true; const sb = document.getElementById('simulationBox'); if (sb) sb.classList.add('code-uploaded'); }
           },
-          quizStorageKey: data.quizStorageKey,
+          quizStorageKey: kimlik.quizAnahtari,   // cevap hash'lerinin tuzu da bu
           materials: data.materials,
           ctlLines: data.ctlLines,
           stepsData: stepsData,
@@ -419,10 +427,10 @@
         LessonEngine.start();
 
         // Rozet daha önceki bir oturumda kazanılmış olabilir — sayfa her
-        // yenilendiğinde currentStep 1'e döndüğü için unlockLesson12() bu
+        // yenilendiğinde currentStep 1'e döndüğü için unlockNextLesson() bu
         // oturumda hiç çağrılmayabilir. localStorage'a bakıp kilidi baştan aç.
-        if (Store.get('badge_lesson_1_1') === 'earned') {
-          unlockLesson12();
+        if (Store.get(kimlik.rozetAnahtari) === 'earned') {
+          unlockNextLesson();
         }
 
         // Adım noktalarının bağlanması, boyanması ve kilit görünümü

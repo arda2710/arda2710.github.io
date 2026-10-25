@@ -1,5 +1,10 @@
 /* ============================================================
-   Ders 1.4 — İki LED: yalnızca bu derse özgü görünüm.
+   Ders 1.4 — İki LED ve onu izleyen dersler: SEN YAP görevleri
+   (.l14-*) ve iki LED'in şema ritmi. YALNIZ 1.4'E ÖZGÜ DEĞİL: 1.5'ten
+   beri ortak ders betiğini (ders-sira.js) kullanan her ders sayfası da
+   bu dosyayı yükler (hangileri: HTML'lerde). Burada yapılan değişiklik
+   hepsine yansır; yalnız 1.4'e özgü bir şey .is-iki gibi 1.4'ün
+   durumuna bağlanmalı.
    Ortak parçalar (quiz-box, callout, led-check-btn, pin-map, kod
    önizleme, yükleme kartı, quiz-ipucu) styles.css'te.
    ============================================================ */
@@ -90,7 +95,7 @@
 .l14-geri .callout { margin-top: 10px; }
 .l14-geri > p { margin-top: 8px; }
 
-/* l13-liste / l13-no 1.3'ün CSS'inde; bu sayfa o dosyayı yüklemiyor. */
+/* l13-liste / l13-no 1.3'ün CSS'inde; bu dosyayı yükleyen sayfalar onu yüklemiyor. */
 .l13-no {
   flex: none;
   display: inline-grid;

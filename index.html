@@ -28,23 +28,23 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
 
-  <script src="assets/js/tema.js?v=1c6a25d"></script>
+  <script src="assets/js/tema.js?v=84294a1"></script>
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="assets/css/hareket.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/index-theme.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/video-player.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/kurulum-sahne.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/fx.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/ikonlar.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/panel.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/ders-ekler.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/board-svg.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/learner.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/ai-helper.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/ai-sohbet.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/parts-gallery.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/oku.css?v=1c6a25d">
-  <link rel="stylesheet" href="assets/css/odak.css?v=1c6a25d">
+  <link rel="stylesheet" href="assets/css/hareket.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/index-theme.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/video-player.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/kurulum-sahne.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/fx.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/ikonlar.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/panel.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/ders-ekler.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/board-svg.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/learner.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/ai-helper.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/ai-sohbet.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/parts-gallery.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/oku.css?v=84294a1">
+  <link rel="stylesheet" href="assets/css/odak.css?v=84294a1">
 </head>
 <body>
 
@@ -81,7 +81,6 @@
       <div class="header-title">
         <svg class="icon icon-logo"><use href="#icon-logo"/></svg>
         Deneyap Atölyem
-        <span class="header-badge">Modül 1: Temel Donanım & Algoritma</span>
       </div>
     </a>
     <h1 class="header-lesson-title">Ders 1.1: Dahili LED Kontrolü</h1>
@@ -92,34 +91,7 @@
   <nav class="sidebar-panel" aria-label="Ders modülleri">
     <!-- Yalnızca bu modülün var olan dersleri (Arda, 2026-09-28: açılmayan ders "yakında" diye durmasın; 2026-10-06: modül modül). -->
     <div class="lesson-list" id="lessonList">
-      <div class="lesson-item active" data-step="1">
-        <span class="lesson-num">1.1</span>
-        <span class="lesson-name">Dahili LED</span>
-        <span class="lesson-status"><svg class="icon"><use href="#icon-check"/></svg></span>
-      </div>
-      <div class="lesson-item locked" id="lesson12" data-step="2">
-        <span class="lesson-num">1.2</span>
-        <span class="lesson-name">Harici LED</span>
-        <span class="lock-icon"><svg class="icon"><use href="#icon-lock"/></svg></span>
-      </div>
-      <div class="lesson-item locked" data-step="3">
-        <span class="lesson-num">1.3</span>
-        <span class="lesson-name">LED'i Hızlandır</span>
-        <span class="lock-icon"><svg class="icon"><use href="#icon-lock"/></svg></span>
-      </div>
-      <div class="lesson-item locked" data-step="4">
-        <span class="lesson-num">1.4</span>
-        <span class="lesson-name">İki LED</span>
-        <span class="lock-icon"><svg class="icon"><use href="#icon-lock"/></svg></span>
-      </div>
-      <div class="lesson-item locked" data-step="5">
-        <span class="lesson-num">1.5</span>
-        <span class="lesson-name">Kara Şimşek</span>
-      </div>
-      <div class="lesson-item locked" data-step="6">
-        <span class="lesson-num">1.6</span>
-        <span class="lesson-name">Trafik Lambası</span>
-      </div>
+      <!-- lesson-page.js Dersler'den doldurur (ders listesinin tek kaynağı dersler.js). -->
     </div>
   </nav>
 
@@ -156,10 +128,11 @@
           <path d="M134.48 364.23 C 164.23 368.13 169.4 278.3 169.4 208.3" stroke="#ffffff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.6"/>
         </svg>
 
-        <!-- 2026-10-14: kartın USB-C soketi gerçek oranında (46 birim = 27 px). Fiş ona göre: metal dil
-             soketin ağzına sığar (30 birim x 0.708 = 21 px; ağız 24 px), gövde soketten geniş (34 px).
-             Eski fişin dili 12 px'ti, yeni soketin içinde küçük kalıyordu. Ölçüler styles.css #layer-plug. -->
-        <svg id="layer-plug" viewBox="0 0 48 46" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Kartın Type-C soketi gerçek oranında (BoardSVG.KONUM.usb: 46 birim = 27.2 px). Fiş blender/fis_olcu.py
+             B ölçüsünde, 3B ile aynı: gövde 29.6 px (soket 27.2 px), metal gerçek Type-C kabuğu 25.2 × 20.3 px (ağız
+             25.4 px). Takılıyken metalin tamamı soketin içinde ve görünmez (.lp-metal söner). Aşağıdaki SVG 9 ders
+             HTML'inde birebir aynı; ölçüler ve zamanlama styles.css #layer-plug. -->
+        <svg id="layer-plug" viewBox="0 0 48 70" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <linearGradient id="plugGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stop-color="#f2f4f7"/>
@@ -173,8 +146,8 @@
           <rect x="3" y="18" width="7" height="16" rx="2" fill="#ffffff" opacity="0.35"/>
           <rect x="7" y="18" width="34" height="8" rx="2" fill="#dfe1e5" opacity="0.5"/>
           <circle cx="24" cy="30" r="1.1" fill="#727d89" opacity="0.6"/>
-          <rect x="9" y="36" width="30" height="8" rx="2" fill="#c3cad2" stroke="#7d8791" stroke-width="1"/>
-          <rect x="13" y="39" width="22" height="2" rx="1" fill="#2b333d" opacity="0.85"/>
+          <rect class="lp-metal" x="3.6" y="36" width="40.8" height="32.9" rx="2" fill="#c3cad2" stroke="#7d8791" stroke-width="1"/>
+          <rect class="lp-metal" x="6.6" y="38" width="5" height="28.9" rx="1.5" fill="#ffffff" opacity="0.35"/>
         </svg>
 
         <div id="layer-dataflow"></div>
@@ -334,39 +307,40 @@
 
   <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
 
-  <script src="assets/js/storage.js?v=1c6a25d"></script>
-  <script src="assets/vendor/supabase.min.js?v=1c6a25d"></script>
-  <script src="assets/js/cloud-config.js?v=1c6a25d" onerror="/* hesapsız mod */"></script>
-  <script src="assets/js/cloud.js?v=1c6a25d"></script>
-  <script src="assets/js/sync.js?v=1c6a25d"></script>
-  <script src="assets/js/learner.js?v=1c6a25d"></script>
-  <script src="assets/js/yonetici.js?v=1c6a25d"></script>
-  <script src="assets/js/fx.js?v=1c6a25d"></script>
-  <script src="assets/vendor/motion.min.js?v=1c6a25d"></script>
-  <script src="assets/vendor/anime.umd.min.js?v=1c6a25d"></script>
-  <script src="assets/js/hareket.js?v=1c6a25d"></script>
-  <script src="assets/js/ikonlar.js?v=1c6a25d"></script>
-  <script src="assets/js/seviye-yolu.js?v=1c6a25d"></script>
-  <script src="assets/js/profile.js?v=1c6a25d"></script>
-  <script src="assets/js/learner-ui.js?v=1c6a25d"></script>
-  <script src="assets/js/lesson-engine.js?v=1c6a25d"></script>
-  <script src="assets/js/odak.js?v=1c6a25d"></script>
-  <script src="assets/js/board-svg.js?v=1c6a25d"></script>
-  <script src="assets/js/usb-link.js?v=1c6a25d"></script>
-  <script src="assets/js/parts-gallery.js?v=1c6a25d"></script>
-  <script src="assets/js/lesson-page.js?v=1c6a25d"></script>
-  <script src="assets/data/lesson-1-1.js?v=1c6a25d"></script>
+  <script src="assets/js/dersler.js?v=84294a1"></script>
+  <script src="assets/js/storage.js?v=84294a1"></script>
+  <script src="assets/vendor/supabase.min.js?v=84294a1"></script>
+  <script src="assets/js/cloud-config.js?v=84294a1" onerror="/* hesapsız mod */"></script>
+  <script src="assets/js/cloud.js?v=84294a1"></script>
+  <script src="assets/js/sync.js?v=84294a1"></script>
+  <script src="assets/js/learner.js?v=84294a1"></script>
+  <script src="assets/js/yonetici.js?v=84294a1"></script>
+  <script src="assets/js/fx.js?v=84294a1"></script>
+  <script src="assets/vendor/motion.min.js?v=84294a1"></script>
+  <script src="assets/vendor/anime.umd.min.js?v=84294a1"></script>
+  <script src="assets/js/hareket.js?v=84294a1"></script>
+  <script src="assets/js/ikonlar.js?v=84294a1"></script>
+  <script src="assets/js/seviye-yolu.js?v=84294a1"></script>
+  <script src="assets/js/profile.js?v=84294a1"></script>
+  <script src="assets/js/learner-ui.js?v=84294a1"></script>
+  <script src="assets/js/lesson-engine.js?v=84294a1"></script>
+  <script src="assets/js/odak.js?v=84294a1"></script>
+  <script src="assets/js/board-svg.js?v=84294a1"></script>
+  <script src="assets/js/usb-link.js?v=84294a1"></script>
+  <script src="assets/js/parts-gallery.js?v=84294a1"></script>
+  <script src="assets/js/lesson-page.js?v=84294a1"></script>
+  <script src="assets/data/lesson-1-1.js?v=84294a1"></script>
   <script src="script.js"></script>
-  <script src="assets/js/kart-sahne3b.js?v=1c6a25d"></script>
-  <script src="assets/js/kurulum-sahne.js?v=1c6a25d"></script>
-  <script src="assets/js/video-player.js?v=1c6a25d"></script>
-  <script src="assets/js/ai-sohbet.js?v=1c6a25d"></script>
-  <script src="assets/js/ai-helper.js?v=1c6a25d"></script>
-  <script src="assets/js/ders-ekler.js?v=1c6a25d"></script>
+  <script src="assets/js/kart-sahne3b.js?v=84294a1"></script>
+  <script src="assets/js/kurulum-sahne.js?v=84294a1"></script>
+  <script src="assets/js/video-player.js?v=84294a1"></script>
+  <script src="assets/js/ai-sohbet.js?v=84294a1"></script>
+  <script src="assets/js/ai-helper.js?v=84294a1"></script>
+  <script src="assets/js/ders-ekler.js?v=84294a1"></script>
   <!-- Sesli okuma: zamanlamalar URETILMIS bir JS dosyasindan gelir.
        file:// altinda fetch() yok, ders verisiyle ayni desen. -->
-  <script src="assets/ses/zamanlar.js?v=1c6a25d"></script>
-  <script src="assets/js/oku.js?v=1c6a25d"></script>
+  <script src="assets/ses/zamanlar.js?v=84294a1"></script>
+  <script src="assets/js/oku.js?v=84294a1"></script>
   <script>
     /* Hesabı olmayan dersi açamaz (Arda: "siteyi açınca hesabı olmayan
        erişim sağlayamaz"). Portalda değil de doğrudan bu adrese gelen

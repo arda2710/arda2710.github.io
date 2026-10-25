@@ -8,7 +8,7 @@
    Kullanım:
      var wd = WiringDiagram.mount({
        container: document.getElementById('simulationBox'),
-       steps: LESSON_DATA_1_2.wiringSteps   // 4 madde
+       steps: lessonData.wiringSteps   // dersin verisi (Ders 1.2: 5 madde)
      });
      wd.setStep(0);   // dışarıdan senkron (ders adımına bağlamak için)
 
@@ -181,6 +181,24 @@
     'resistor':     [[COL[C_KATOT], SIRA_IC], [COL[C_DIRENC], SIRA_IC]],
     'jumper-red':   [[COL[C_D5], SIRA_KART], [COL[C_ANOT], SIRA_IC]],
     'jumper-black': [[COL[C_DIRENC], SIRA_DIS], [COL[C_GND], SIRA_KART]]
+  };
+
+  /* Kartı takma işaretleri (2026-10-19; hareket.js KART_TAK/kartTak, sahne3b.js). Sahne koordinatı.
+       hedef — pinlerin GİRDİĞİ sıralar: b (alt 12 pin, sütun 6..17) ve i (üst 15 pin, sütun 3..17). Gerçek
+               tahtada üst sıra i'ye girer; modelde üst pinler 73.6'da (SIRA_UST_PIN, kanal 2 adım). Işık kart
+               gelmeden yanar, kart gelince örtülür; uzak sıranın iğneleri PCB'nin arkasında kalır: fark görünmez.
+       bos   — kartın altında ve üstünde BOŞ kalan sıralar: a ve j (rehberin kontrol sorusu).
+       halka — "iki ucundan eşit bastır": port ucu (USB'nin 10 birim arkası; GÜÇ LED'inden 18.5 uzak) ve logo ucu,
+               BoardSVG.KONUM'dan. */
+  function delikSirasi(c0, c1, y) { var a = []; for (var c = c0; c <= c1; c++) a.push([COL[c], y]); return a; }
+  function kartSahne(x, y) { return [+(y + KART_DX - 74).toFixed(1), +(KART_DY + 246 - x).toFixed(1)]; }   // rotate(-90 86 160) + translate
+  var KU = global.BoardSVG && global.BoardSVG.KONUM;
+  var KART_HALKA = KU ? [[86, KU.usb.y + KU.usb.h + 10], KU.logo] : [];
+  var KART_DELIK = {
+    hedef: delikSirasi(6, 17, ROW_DOWN[3]).concat(delikSirasi(3, 17, ROW_UP[1])),
+    bos: delikSirasi(6, 17, ROW_DOWN[4]).concat(delikSirasi(3, 17, ROW_UP[0])),
+    halka: KART_HALKA.map(function (p) { return kartSahne(p[0], p[1]); }),   // (121.2, 139.1), (332.7, 139.1)
+    halkaYerel: KART_HALKA
   };
 
   /* ============================================================
@@ -804,12 +822,16 @@
       '</g>' +
     '</g>';
   }
-  /* Kablo laptoptaki fişin ucundan çıkış yönünde başlar, kartın fişine yatay girer (bx: fişteki ucu,
-     takılı 26 / çekik 2). dx, dy: gölge ve parlama çizgisinin kayması. */
+  /* Kablo laptoptaki fişin ucundan çıkış yönünde başlar, kartın fişine girer (bx: fişteki ucu, takılı 34 / çekik
+     −6 = 34 − 40, wiring-diagram.css). Takılıyken fişe yatay girer. Çekikken fişin arkası laptopun ekran kenarına
+     ≈ 8 birim yaklaşıyor, yatay giriş kısa bir S çiziyordu (T5 incelemesi §5 öneri 1, 2026-10-21): ikinci kontrol
+     noktası 10 birim geriden ve 11 birim aşağıdan (y 150) geçer, kablo fişe aşağıdan kavisle girer. dx, dy: gölge
+     ve parlama çizgisinin kayması. */
   function usbYol(bx, dx, dy) {
     var k = laptopNokta(LAPTOP_2B.kablo), ki = laptopNokta(LAPTOP_2B.kabloIleri);
     var ux = ki[0] - k[0], uy = ki[1] - k[1], L = Math.hypot(ux, uy);
-    var p = [k, [k[0] + ux / L * 24, k[1] + uy / L * 24], [bx - 18, 139.1], [bx, 139.1]];
+    var cekik = bx < 34;
+    var p = [k, [k[0] + ux / L * 24, k[1] + uy / L * 24], cekik ? [bx - 10, 150] : [bx - 18, 139.1], [bx, 139.1]];
     var f = function (q) { return sayi(q[0] + dx) + ' ' + sayi(q[1] + dy); };
     return 'M' + f(p[0]) + ' C ' + f(p[1]) + ' ' + f(p[2]) + ' ' + f(p[3]);
   }
@@ -925,24 +947,27 @@ laptopMarkup() +
    koparirdı — iki eğri ayrı çiziliyor, CSS birini gösteriyor. */
 '  <g id="wd-usb">' +
 '    <g class="wd-usb-on">' +
-'      <path d="' + usbYol(26, 1, 1) + '" stroke="#000000" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.14"/>' +
-'      <path id="wd-usb-path" d="' + usbYol(26, 0, 0) + '" stroke="url(#wd-cableGrad)" stroke-width="6.5" fill="none" stroke-linecap="round"/>' +
-'      <path d="' + usbYol(26, -0.6, -1.6) + '" stroke="#ffffff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.6"/>' +
+'      <path d="' + usbYol(34, 1, 1) + '" stroke="#000000" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.14"/>' +
+'      <path id="wd-usb-path" d="' + usbYol(34, 0, 0) + '" stroke="url(#wd-cableGrad)" stroke-width="6.5" fill="none" stroke-linecap="round"/>' +
+'      <path d="' + usbYol(34, -0.6, -1.6) + '" stroke="#ffffff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.6"/>' +
 '    </g>' +
 '    <g class="wd-usb-off">' +
-'      <path d="' + usbYol(2, 1, 1) + '" stroke="#000000" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.14"/>' +
-'      <path d="' + usbYol(2, 0, 0) + '" stroke="url(#wd-cableGrad)" stroke-width="6.5" fill="none" stroke-linecap="round"/>' +
-'      <path d="' + usbYol(2, -0.6, -1.6) + '" stroke="#ffffff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.6"/>' +
+'      <path d="' + usbYol(-6, 1, 1) + '" stroke="#000000" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.14"/>' +
+'      <path d="' + usbYol(-6, 0, 0) + '" stroke="url(#wd-cableGrad)" stroke-width="6.5" fill="none" stroke-linecap="round"/>' +
+'      <path d="' + usbYol(-6, -0.6, -1.6) + '" stroke="#ffffff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.6"/>' +
 '    </g>' +
 '    <g id="wd-usb-plug">' +
-/* 2026-10-14: kartın USB-C soketi gerçek oranında (BoardSVG.KONUM.usb, 46 birim genişlik):
-   yatayda x 75.2..111.2, y 116.1..162.1 (merkez 139.1), ağız x 75.2. Fiş ona göre: metal dil
-   ağza sığar (38 birim; ağız 41), gövde soketten geniş (58; gerçekte 12.4 mm / 8.9 mm). Eski
-   fiş y 157'de, soketin alt yarısındaydı (kart 180° dönünce kaydırılmamıştı). Kart fişten SONRA
-   çizildiği için dilin soketin içinde kalan kısmını soket örter: kablo gerçekten takılı durur. */
-'      <rect x="62" y="120.1" width="18" height="38" rx="3" fill="#B9C0C9" stroke="#7D8791" stroke-width="1"/>' +
-'      <rect x="26" y="110.1" width="38" height="58" rx="8" fill="url(#wd-plugGrad)" stroke="#727d89" stroke-width="1.5"/>' +
-'      <rect x="30" y="114" width="28" height="8" rx="3" fill="#ffffff" opacity="0.35"/>' +
+/* Kartın Type-C soketi gerçek oranında (BoardSVG.KONUM.usb, 46 birim): yatayda x 75.2..111.2, y 116.1..162.1
+   (merkez 139.1), ağız x 75.2 (42.95 birim). Fiş blender/fis_olcu.py B ölçüsünde, 3B ile aynı (2026-10-19, Arda:
+   "porta giren kısım çok büyük"; 2026-10-20: "kartın üstündeki type-c port gerçek type-c portu olsun"):
+   - Gövde x 33.2..75.2, y 114.1..164.1 (50; soket 46, oran 1.09), ön yüzü ağızda. Kablo x 34'te biter (gövdenin
+     0.8 içinde).
+   - Metal gerçek Type-C kabuğu (fis_olcu.py dil 34.25 × 42.5): x 75.2..109.45, y 117.85..160.35. Gerçek fiş gibi
+     takılıyken TAMAMI soketin içinde; kart fişten SONRA çizildiği için görünmez (test-wiring: metalin ortasında en
+     üstte kart). Yalnız çekikken (−40, wiring-diagram.css) görünür, ucu ağızdan 5.75 birim dışarıda. */
+'      <rect x="75.2" y="117.85" width="34.25" height="42.5" rx="2.4" fill="#B9C0C9" stroke="#7D8791" stroke-width="1"/>' +
+'      <rect x="33.2" y="114.1" width="42" height="50" rx="6" fill="url(#wd-plugGrad)" stroke="#727d89" stroke-width="1.5"/>' +
+'      <rect x="37.2" y="118" width="34" height="7" rx="3" fill="#ffffff" opacity="0.35"/>' +
 '    </g>' +
 '    <circle class="wd-data" r="4">' +
 '      <animateMotion dur="1.9s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath href="#wd-usb-path"/></animateMotion>' +
@@ -1063,7 +1088,7 @@ ledIc() +
      FAZ A — YAYGIN HATA GALERİSİ
      ============================================================
      Yanında kimse olmayan çocuğun takıldığı yerde çıkışı yok. Dört hata
-     kendi helpPrompt'umuzdaki (assets/data/lesson-1-2.js) kontrol
+     kendi helpPrompt'umuzdaki (bkz. assets/data/lesson-1-2.js) kontrol
      listesinin ilk dördüyle birebir örtüşür. Metin listesi DEĞİL, küçük
      ÇİZİM — 5. sınıf metin listesi okumaz (spec §Faz A).
      ============================================================ */
@@ -1394,7 +1419,7 @@ ledIc() +
     var bosNot = (opts.emptyNote !== undefined) ? opts.emptyNote
       : ' Devre bitince karta yükleyeceğin kod hemen aşağıda çıkacak.';
     var steps = opts.steps || [];
-    /* Rehber metinleri ders VERİSİNDEN gelir (assets/data/lesson-1-2.js →
+    /* Rehber metinleri ders VERİSİNDEN gelir (dersin veri dosyası →
        wiringGuide). Motor içeriği bilmez. Verilmezse eski hint/checkpoint
        kutusuna düşer — geriye dönük uyum. */
     var guide = opts.guide || [];
@@ -1582,18 +1607,26 @@ ledIc() +
         }
         part.classList.toggle('is-ghost', !revealed);
         part.classList.toggle('is-active', i === current);
+        /* Kart adımı geçildiyse (Taktım, İleri) takma yarıda kalmasın: kart aynı anda oturmuş görünür. */
+        if (pad === 'kart' && revealed && i !== current && part._hkKart && global.Hareket) global.Hareket.birak(part);
         /* Yeni açılan parça yerleşme animasyonunu baştan oynatsın. */
         if (revealed && i === current && forward) {
           part.classList.remove('is-placing');
           void part.getBoundingClientRect().width;
           part.classList.add('is-placing');
+          /* 3B (sahne3b.js) takma hareketini bu olaya bağlar. Sınıf değişimini kare kare okumak 1.3'te ("Hadi kuralım"
+             aynı görevde -1 → 0) hareketi kaçırıyor, kaldığın yerden devamda da istenmeden oynatıyordu. */
+          svg.dispatchEvent(new CustomEvent('wd-tak', { detail: { parca: pad } }));
           /* Takma hareketi (hareket.js, anime.js): bacaklar deliklerin
              üstüne gelir, bastırılır, delikte "tık" halkası; kabloda
-             ucunda kalem. Kapalıysa no-op ve CSS yerleşmesi oynar. */
+             ucunda kalem. Kapalıysa no-op ve CSS yerleşmesi oynar.
+             Kart için Hareket.tak çağrılmaz: tik 73.6'ya (iki delik arası) düşmesin, sütun dalgası j'den
+             başlamasın; kartın kendi takması (kartTak) hedef/boş sıra ışığı ve iki uç halkasıyla. */
           if (global.Hareket) {
             var takHareket = function () {
               var tel = part.querySelector('.wd-wire');
               if (tel) global.Hareket.kalemUcu(tel, 620, TAK_DELIK[pad]);
+              else if (pad === 'kart') global.Hareket.kartTak(part, KART_DELIK);   // 2B yedek; 3B açıkken no-op
               else global.Hareket.tak(part, TAK_DELIK[pad]);
             };
             if (sn) setTimeout(takHareket, 140 * sn); else takHareket();
@@ -2022,6 +2055,6 @@ ledIc() +
     };
   }
 
-  /* TAK_DELIK: 3B sahne (sahne3b.js) parçaların bacaklarını aynı deliklere indirir. */
-  global.WiringDiagram = { mount: mount, STEP_COUNT: STEPS.length, ERROR_ITEMS: ERROR_ITEMS, TAK_DELIK: TAK_DELIK };
+  /* TAK_DELIK: 3B sahne (sahne3b.js) parçaların bacaklarını aynı deliklere indirir. KART_DELIK: kart takma işaretleri. */
+  global.WiringDiagram = { mount: mount, STEP_COUNT: STEPS.length, ERROR_ITEMS: ERROR_ITEMS, TAK_DELIK: TAK_DELIK, KART_DELIK: KART_DELIK };
 })(window);

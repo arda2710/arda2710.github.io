@@ -197,12 +197,15 @@ window.Sahne3B = (function () {
                                               window.SAHNE3B_GLB ? 0 : yukle('assets/3b/modeller.js'),
                                               window.MASA_DOKU ? 0 : yukle('assets/3b/masa-dokulari.js')]); })
       .then(function () {
-        return Promise.all(['breadboard', 'deneyap-kart', 'laptop', 'fis', 'led', 'direnc', 'trafik', 'buton', 'direnc10k'].map(glb));
+        var adlar = ['breadboard', 'deneyap-kart', 'laptop', 'fis', 'led', 'direnc', 'trafik', 'buton', 'direnc10k'];
+        // Pin iğnesi (blender/parca3b.py, 2026-10-19): girdi yoksa (eski modeller.js) tampon(undefined) bütün 3B'yi düşürürdü.
+        if (window.SAHNE3B_GLB.igne) adlar.push('igne');
+        return Promise.all(adlar.map(glb));
       })
       .then(function (m) {
         if (kuruluyor === svg) kuruluyor = null;
         if (!svg.isConnected) return;
-        kurulu = sahneKur(stage, svg, { breadboard: m[0], kart: m[1], laptop: m[2], fis: m[3], led: m[4], direnc: m[5], trafik: m[6], buton: m[7], direnc10k: m[8] });
+        kurulu = sahneKur(stage, svg, { breadboard: m[0], kart: m[1], laptop: m[2], fis: m[3], led: m[4], direnc: m[5], trafik: m[6], buton: m[7], direnc10k: m[8], igne: m[9] || null });
       })
       .catch(function (e) { kuruluyor = null; bekleBitti(); if (window.console) console.warn('Sahne3B kurulamadı:', e); });
   }
@@ -318,14 +321,28 @@ window.Sahne3B = (function () {
        aralarında ince yarık), her pedin altında. Pedler board-svg.js: sol 12 (y 100.7 + i·15.4),
        sağ 15 (y 54.5 + i·15.4), ped boyu 7 → merkez +3.5. */
     var blok = new THREE.BoxGeometry(0.13, KART_Y, 0.146);
-    [[20.5, 100.7, 12], [151.5, 54.5, 15]].forEach(function (b) {
+    var BASLIK = [[20.5, 100.7, 12], [151.5, 54.5, 15]];
+    BASLIK.forEach(function (b) {
       for (var i = 0; i < b[2]; i++) {
         var h = new THREE.Mesh(blok, baslik);
         h.position.set(b[0] * S, -KART_Y / 2, (b[1] + 3.5 + i * 15.4) * S); h.castShadow = true; h.receiveShadow = true; kart.add(h);
       }
     });
+    /* Pin iğneleri (blender/parca3b.py → igne.glb, 2026-10-19): blokların altından deliğe giren metal uç.
+       Kart takılırken havadayken görünür; oturunca uçlar yerel Y −0.15'te (dünya −0.08), tahta (0..−0.09)
+       örter. Malzeme glb'den (kartın üstündeki pin uçlarının pin_ucu'su). Gölge düşürmez: çok ince,
+       gölge dokusunda leke yapar. clone(true) geometri ve malzemeyi paylaşır. */
+    var igneSay = 0;
+    if (M.igne) BASLIK.forEach(function (b) {
+      for (var i = 0; i < b[2]; i++) {
+        var ig = M.igne.clone(true);
+        ig.position.set(b[0] * S, -KART_Y, (b[1] + 3.5 + i * 15.4) * S);
+        ig.traverse(function (n) { if (n.isMesh) { n.castShadow = false; n.receiveShadow = true; } });
+        kart.add(ig); igneSay++;
+      }
+    });
     kartYazilari(function (c) {
-      if (!c) return;
+      if (!c || calisiyor === false) return;   // sahne bu arada söküldüyse (yoket)
       var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
       var d = new THREE.Mesh(new THREE.PlaneGeometry(1.40, 2.68), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
       d.rotation.x = -Math.PI / 2; d.position.set(0.86, 0.0032, 1.60); kart.add(d);
@@ -337,8 +354,57 @@ window.Sahne3B = (function () {
       }
       var e = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
       e.rotation.x = -Math.PI / 2; e.position.set((C.x + C.w / 2) * S, 0.0232, (C.y + C.h / 2) * S); kart.add(e);
+      if (renderer.initTexture) renderer.initTexture(t);
+      /* Yazı katmanının malzemesi sahne kurulduktan SONRA geliyor (resim yüklenince): boş tezgahta kart gizli
+         olduğundan shader'ı kartın ilk göründüğü karede (takmanın getir evresi) derleniyordu, yazılımsal
+         WebGL'de ~1-1.4 sn donma (ölçüldü). Burada, kart daha gelmeden derlenir; doku da şimdi yüklenir. */
+      renderer.compile(sahne, kamera);
     });
     sahne.add(kart);
+
+    /* Kart takma yalnız kartın parça olduğu derslerde (1.4'te #wd-part-kart yok: halka kurulmaz). kartParca
+       burada kullanılamaz: aşağıda (kartDurum'la) atanıyor, var yukarı taşınır ama değeri henüz undefined. */
+    var KART_TAK_ACIK = !!(svg.querySelector('#wd-part-kart') && window.Hareket && Hareket.kartPoz);
+    /* Takma işaretleri (hareket.js KART_TAK; 2026-10-19). Işık EKLENMEZ (yukarı: ışık sayısı değişince ~1.2 sn
+       donma); delik başına 10×10 birimlik parıltı dörtgeni, katman başına TEK ağ. Renk 2B dalgasıyla aynı (#FFC531).
+       renderOrder 2: breadboard malzemeleri her karede saydam yapılıyor (kare()), sırası verilmeyen işaret onların
+       altında silinir. */
+    var KD = WiringDiagram.KART_DELIK || { hedef: [], bos: [], halkaYerel: [] };
+    var isikDoku = (function () {
+      var c = document.createElement('canvas'); c.width = c.height = 64;
+      var x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    })();
+    function isikKatman(noktalar) {
+      var poz = [], uv = [], ix = [], r = 0.05, Y = 0.003;
+      noktalar.forEach(function (p, i) {
+        var X = p[0] * S, Z = p[1] * S, k = i * 4;
+        poz.push(X - r, Y, Z - r, X + r, Y, Z - r, X + r, Y, Z + r, X - r, Y, Z + r);
+        uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+        ix.push(k, k + 2, k + 1, k, k + 3, k + 2);   // normal +Y (yukarı bakar; elle doğrulandı)
+      });
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(poz, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix);
+      var m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xFFC531, map: isikDoku, transparent: true,
+        opacity: 0, depthWrite: false, toneMapped: false }));
+      m.renderOrder = 2; m.visible = false; sahne.add(m);
+      return m;
+    }
+    var hedefIsik = isikKatman(KD.hedef), bosIsik = isikKatman(KD.bos);
+    /* "İki ucundan eşit bastır": kartın iki ucunda sarı halka (1.1 Adım 4'teki .ks-parmak dili: #FFD23F, %22 dolgu).
+       Kart grubunda, PCB'nin hemen üstünde (yerel Y 0.006; yazı katmanı 0.0032); derinlik testi AÇIK. Çevresinde
+       halkayı kapatacak yüksek parça yok (USB kabuğu y ≤ 53, halka 53.5..72.5). */
+    var halkalar = (KART_TAK_ACIK ? KD.halkaYerel : []).map(function (p) {
+      var mat = function () { return new THREE.MeshBasicMaterial({ color: 0xFFD23F, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }); };
+      var dolgu = new THREE.Mesh(new THREE.CircleGeometry(0.07, 32), mat()), cember = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.095, 40), mat());
+      dolgu.renderOrder = cember.renderOrder = 3;
+      var g = new THREE.Group(); g.add(dolgu, cember);
+      g.rotation.x = -Math.PI / 2; g.position.set(p[0] * S, 0.006, p[1] * S); g.visible = false; kart.add(g);
+      return { g: g, dolgu: dolgu.material, cember: cember.material };
+    });
 
     /* Laptop (blender/laptop.py, 2026-10-14). Arda: "kartın yanında bilgisayar ucuz ve küçük kaldı"
        → "Büyük, köşesi kadraj dışı". Model gerçek 14" oranında, kendi yerelinde (orijin taban izinin
@@ -360,11 +426,28 @@ window.Sahne3B = (function () {
     laptop.traverse(function (n) { if (n.isMesh && /ekran/.test(n.name)) n.material = new THREE.MeshBasicMaterial({ map: ekranDoku, toneMapped: false }); });
 
     // Fiş + Type-C kablo
+    // Fiş ölçüsü (test kancası, bilgi().kart.fisOlcu; SVG birimi): blender/fis_olcu.py glb'ye gerçekten girdi mi.
+    // glTF Y-yukarı: Blender z → three Y, Blender y → three −Z. x = 0 gövdenin ön yüzü (2026-10-20 gerçek Type-C: metal
+    // kabuk +x'te 0..34.25, takılıyken tamamı soketin içinde; ucX = Box3 max.x = metalin ucu), merkez yüksekliği 6.
+    var fk = new THREE.Box3().setFromObject(M.fis), fs = fk.getSize(new THREE.Vector3());
+    var fisOlcu = { boy: +(fs.x / S).toFixed(1), en: +(fs.z / S).toFixed(1), kalin: +(fs.y / S).toFixed(1), ucX: +(fk.max.x / S).toFixed(2), merkezY: +((fk.min.y + fk.max.y) / 2 / S).toFixed(2) };
     var fis = golgeli(M.fis); sahne.add(fis);
+    /* Fişin soketten dışarı payı (dünya birimi, `dis` yönünde; nokta ağzın 2 birim içinden alınır, fisGuncelle):
+       takılı 0.02 → gövdenin ön yüzü (yerel x = 0) tam ağızda, metal kabuk (34.25) soketin içinde. Çekik 0.60 → ön yüz
+       ağızdan 58 birim, metalin ucu 60 − 2 − 34.25 = 23.75 birim dışarıda (2026-10-20; eski 0.34 gerçek Type-C oranındaki
+       (34.25 birim) metalin ucunu tam ağızda bırakıyordu, fiş yarı takılı görünüyordu). FIS_ARKA: kablonun girdiği nokta
+       ön yüzden 0.52 geride, boyun ucunun (fis_olcu.py çıkış 54) 2 birim içi: dikiş görünmesin. */
+    var FIS_PAY = { takili: 0.02, cekik: 0.60 }, FIS_ARKA = 0.52;
+    var KABLO_R = 0.021;   // USB kablosunun yarıçapı (dünya birimi; test kancası kabloCevre de verir)
+    /* Veri topu kablonun iki katı kalın (2026-10-22, Görev F). Top kablonun orta çizgisinde akar; eskiden 0.018'di (kablo
+       0.021) ve opak borunun içinde kalıp hiç görünmüyordu. 2 × KABLO_R ≈ 2B'deki .wd-data topu (r 4 birim = 0.04): kablonun
+       iki yanından net taşar, fişten (boyun r 5 birim, gövde 10 kalın) ve karttan küçük kalır. 1.5 ve 1.75 katı denendi,
+       top değil kabloya takılı mavi halka gibi görünüyordu. Test: test-sahne3b.mjs "Veri topu kablodan net kalın" + render. */
+    var VERI_R = 2 * KABLO_R;
     var kabloMat = new THREE.MeshStandardMaterial({ color: 0xE9ECEF, roughness: 0.45 });
     var kablo = null, kabloEgri = null, kabloDurum = null;
     var veri = [0, 1, 2].map(function () {
-      var v = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), new THREE.MeshBasicMaterial({ color: 0x4DA3FF }));
+      var v = new THREE.Mesh(new THREE.SphereGeometry(VERI_R, 10, 8), new THREE.MeshBasicMaterial({ color: 0x4DA3FF }));
       sahne.add(v); return v;
     });
 
@@ -642,6 +725,7 @@ window.Sahne3B = (function () {
         // Deliklerin yayıldığı alan + her yanda pay: kısa parçada (LED) çok dibe girmesin.
         u = Math.min(tam, Math.max(2.4, (yaricap + 1.1) / Math.tan(yatayFov / 2)));
       }
+      odak.hedefUzak = u;   // kart takma H0'ı (kartOlcu) geçişteki değil HEDEF uzaklığı okur
       // Kare hızından bağımsız (~0.6 sn'de varır): yavaş makinede de kamera hedefte durur.
       var simdi = performance.now(), k = 1 - Math.exp(-Math.min(100, simdi - (odak.son || simdi)) / 180);
       odak.son = simdi;
@@ -695,64 +779,124 @@ window.Sahne3B = (function () {
     if (ro) ro.observe(stage);
 
     /* Kart adımı (2026-10-14, wiring-diagram.js KART_ADIMI): kartın #wd-part-kart parçası olduğu
-       derslerde boş tezgahta kart yok, adımında yukarıdan inip oturur (öbür parçalarla aynı yay);
-       USB fişi ve kablo ona takılı, onunla iner. Matris kartın 2B yerinden; 2B takma hareketi
-       (anime.js, sarmalayıcıda satır içi transform) sürerken okunmaz — yoksa 3B kart 2B'nin eğilip
-       kaymasını taklit eder. Son iyi matris tutulur (kart hayaletken de okunabiliyor: opacity 0). */
-    var kartParca = svg.querySelector('#wd-part-kart'), kartDurum = { gorun: true, bas: null, inis: 0, m: null };
+       derslerde boş tezgahta kart yok. Takma (2026-10-19, Arda: "kartı breadboard'a takma animasyonu"):
+       tetik setStep'in attığı 'wd-tak' olayı — sınıf geçişini kare kare yakalamak 1.3'te ("Hadi kuralım"
+       aynı görevde -1 → 0) hareketi kaçırıyor, kaldığın yerden devamda da istenmeden oynatıyordu. Poz saf
+       Hareket.kartPoz(t)'den (2B yedekle aynı saat, hareket.js KART_TAK): hedef delikler yanar, kart fişi ve
+       kablosuyla yalnız Y'de iner (eğilmez, kaymaz), Blender iğneleri b deliklerinin üstünde durur, iki uçta
+       bastırma halkası, oturunca boş sıra (a) nabız atar. y hiç 0'ın altına inmez (eski outBack kartı tahtaya
+       gömüyordu). Durum beklemez: Taktım/İleri yarıda → kart is-active'i kaybeder, bir sonraki karede oturmuş.
+       Matris kartın 2B yerinden; 2B'de satır içi transform yalnız 2B yedekte (3B açıkken kartTak no-op).
+       Son iyi matris tutulur (kart hayaletken de okunabiliyor: opacity 0). */
+    var kartParca = svg.querySelector('#wd-part-kart');
+    var kartDurum = { gorun: true, bas: null, istek: false, dondur: null, m: null, y: 0, evre: 'bitti', p: null, olcu: null };
+    function takOlayi(e) { if (e.detail && e.detail.parca === 'kart') kartDurum.istek = true; }
+    svg.addEventListener('wd-tak', takOlayi);                    // yoket'te removeEventListener
+    function kartOlcu() {
+      /* H0: kartın ön alt kenarı (yakın bloklar + iğne uçları: kutu merkezinden 0.72 önde, kart orijininin 0.15 altında)
+         kadrajın ÜST kenarının 5° üstünde başlasın. 5° payın ~4°'ü kameranın hâlâ yaklaştığı 400. ms içindir.
+         Hesap: 40° (1.2) → ≈0.5u, 57° (1.6) → ≈0.64u. u = kart adımındaki HEDEF kamera uzaklığı
+         (odakHesapla'nın u'su; geçişte değil, hedefte). Üst sınır: kameranın altında kalsın ("Hareket ettir" uç açıları). */
+      var u = odak.hedefUzak || kamera.userData.uzak || 6, A = ACI0 + hareket.egim;
+      var e = Math.tan(A - THREE.MathUtils.degToRad(kamera.fov / 2 + 5));
+      var H0 = Math.max(0.6, Math.min(u * Math.sin(A) + 0.15 - e * (u * Math.cos(A) - 0.72), 0.8 * u * Math.sin(A)));
+      return { H0: H0, H1: Math.min(0.42, 0.1 * u), Hh: 0.09 };   // Hh: iğne boyu 0.08 + 1 birim
+    }
+    var POZ_YOK = { evre: 'bitti', gorun: true, y: 0, hedef: 0, bos: 0, halka: 0, halkaOlcek: 1 };
+    function kartPoz(t, o) { return KART_TAK_ACIK ? Hareket.kartPoz(t, o) : POZ_YOK; }   // eski hareket.js önbellekte kalırsa düşmesin
     function kartGuncelle(zaman) {
       var img = svg.querySelector('#wd-board image.bsvg-render');
       if (!img) return null;
       if (kartParca) {
         var gorun = !kartParca.classList.contains('is-ghost');
-        if (gorun && !kartDurum.gorun) kartDurum.bas = zaman;
+        if (!gorun) { kartDurum.bas = null; kartDurum.istek = false; }
+        else if (kartDurum.istek) { kartDurum.istek = false; kartDurum.bas = zaman; }
+        if (kartDurum.bas != null && !kartParca.classList.contains('is-active')) kartDurum.bas = null;   // Taktım/İleri: anında otur
         kartDurum.gorun = gorun;
-        var t = kartDurum.bas == null ? 1 : Math.min(1, (zaman - kartDurum.bas) / 520);
-        kartDurum.inis = gorun ? (1 - yay(t)) * 0.9 : 0;
-        kart.visible = gorun;
+        var t = kartDurum.dondur != null ? kartDurum.dondur : (kartDurum.bas == null ? Infinity : zaman - kartDurum.bas);
+        var p = kartDurum.p = kartPoz(t, kartDurum.olcu = kartOlcu());
+        kartDurum.y = gorun ? p.y : 0; kartDurum.evre = gorun ? p.evre : 'yok';
+        kart.visible = gorun && p.gorun;
+        hedefIsik.visible = gorun && p.hedef > 0.01; hedefIsik.material.opacity = 0.9 * p.hedef;
+        bosIsik.visible = gorun && p.bos > 0.01; bosIsik.material.opacity = 0.9 * p.bos;
+        halkalar.forEach(function (h) {
+          h.g.visible = p.halka > 0.01; h.g.scale.setScalar(p.halkaOlcek);
+          h.dolgu.opacity = 0.22 * p.halka; h.cember.opacity = p.halka;
+        });
       }
       if (!kartDurum.m || !(kartParca && kartParca.style.transform)) kartDurum.m = svgMatris(svg, img);
       var m = kartDurum.m;
-      kart.matrix.copy(matris4(m)); kart.matrix.elements[13] = KART_Y + kartDurum.inis; kart.matrixWorldNeedsUpdate = true;
+      kart.matrix.copy(matris4(m)); kart.matrix.elements[13] = KART_Y + kartDurum.y; kart.matrixWorldNeedsUpdate = true;
       return m;
     }
 
     function fisGuncelle(km, zaman) {
       if (!km) return;
-      // Kart tezgahta değilken fiş, kablo ve veri topları da yok (2B'de .is-kartsiz ile aynı).
-      fis.visible = kartDurum.gorun;
-      if (laptopFis) laptopFis.visible = kartDurum.gorun;
-      if (kablo) kablo.visible = kartDurum.gorun;
-      if (!kartDurum.gorun) { veri.forEach(function (v) { v.visible = false; }); return; }
+      // Kart tezgahta değilken fiş, kablo ve veri topları da yok (2B'de .is-kartsiz ile aynı). Takmanın hedef
+      // evresinde (kart henüz gelmedi) de kartla birlikte gizli: kart.visible'a bağlı.
+      var kartVar = kart.visible;
+      fis.visible = kartVar;
+      if (laptopFis) laptopFis.visible = kartVar;
+      if (kablo) kablo.visible = kartVar;
+      if (!kartVar) { veri.forEach(function (v) { v.visible = false; }); fis.userData.fisUc = null; return; }
       var takili = !svg.classList.contains('is-unplugged');
-      /* Soket ağzı: BoardSVG.KONUM.usb.agiz (kart yereli, dışarı yönü yerel -y). Nokta ağzın 2 birim
-         içinden alınır, takılıyken fiş 0.02 dışarı oturur: dilin ucu tam ağızda. */
+      /* Soket ağzı: BoardSVG.KONUM.usb.agiz (kart yereli, dışarı yönü yerel -y). Nokta ağzın 2 birim içinden alınır;
+         fiş oradan FIS_PAY kadar dışarı oturur (takılı: gövdenin ön yüzü ağızda; çekik: metalin ucu 23.75 birim dışarıda). */
       var A = BoardSVG.KONUM.usb.agiz;
       var agiz = new DOMPoint(A[0], A[1] + 2).matrixTransform(km), ic = new DOMPoint(A[0], A[1] + 22).matrixTransform(km);
       var dis = new THREE.Vector3((agiz.x - ic.x), 0, (agiz.y - ic.y)).normalize();
       // Soketin merkezi kartta 3.25 birim yüksekte; fiş modelinin merkezi kendi tabanının 6 birim üstünde.
-      var hedefUc = nokta(agiz.x, agiz.y, KART_Y + 0.0325 - 0.06).addScaledVector(dis, takili ? 0.02 : 0.34);
+      var ucAgiz = nokta(agiz.x, agiz.y, KART_Y + 0.0325 - 0.06), ucTakili = ucAgiz.clone().addScaledVector(dis, FIS_PAY.takili);
+      var hedefUc = takili ? ucTakili.clone() : ucAgiz.addScaledVector(dis, FIS_PAY.cekik);
       var fu = fis.userData;
       if (!fu.uc) { fu.uc = hedefUc.clone(); }
       fu.uc.lerp(hedefUc, 0.12);
-      fis.position.copy(fu.uc); fis.position.y += kartDurum.inis;   // kart inerken fiş ona takılı iner
+      fis.position.copy(fu.uc); fis.position.y += kartDurum.y;   // kart inerken fiş ona takılı iner
       fis.rotation.set(0, Math.atan2(dis.z, -dis.x) , 0);
+      // Test kancası: gövde ön yüzü (yerel x = 0) merkezinin ağız merkezine uzaklığı (SVG birimi; takılı ve oturmuşken ≈ 0).
+      fis.updateMatrixWorld(); var ag = new DOMPoint(A[0], A[1]).matrixTransform(km);
+      fu.fisUc = fis.localToWorld(new THREE.Vector3(0, 0.06, 0)).distanceTo(nokta(ag.x, ag.y, KART_Y + kartDurum.y + 0.0325)) / S;
       // Kablo: laptopun sağ yanındaki fişten çıkar, masaya iner, kartın fişinin arkasına girer.
-      var arka = fis.position.clone().addScaledVector(dis, 0.62);   // fişin boyun ucu (parca3b.py: dil ucundan 64 birim)
-      var durum = takili + '|' + arka.x.toFixed(3) + arka.y.toFixed(3) + arka.z.toFixed(3);
+      // Kablonun ucu: fişin boyun ucundan FIS_ARKA (dikiş görünmesin diye 2 birim içi) ve boyun EKSENİNDEN
+      // (fiş merkezi tabanın 6 birim üstünde): eski 0.62 / taban yüksekliği kabloyu boynun altına taşırıyordu.
+      var arka = fis.position.clone().addScaledVector(dis, FIS_ARKA); arka.y += 0.06;
+      // Fiş takılı konumdan ne kadar çekildi: 0 takılı, 1 tam çekik (kayarken arada).
+      var cekme = THREE.MathUtils.clamp(fu.uc.clone().sub(ucTakili).dot(dis) / (FIS_PAY.cekik - FIS_PAY.takili), 0, 1);
+      var durum = takili + '|' + arka.x.toFixed(3) + arka.y.toFixed(3) + arka.z.toFixed(3) + '|' + cekme.toFixed(3);
       if (durum !== kabloDurum) {
         kabloDurum = durum;
         if (kablo) { sahne.remove(kablo); kablo.geometry.dispose(); }
-        var cik = kabloBas.clone().addScaledVector(kabloYon, 0.12);
-        var orta = cik.clone().lerp(arka, 0.5);
-        kablo = tup([kabloBas, cik.setY(kabloBas.y - 0.012), new THREE.Vector3(orta.x, MASA_Y + 0.022, orta.z + 0.22),
-                     arka.clone().addScaledVector(dis, 0.28).setY(MASA_Y + 0.04), arka.clone().addScaledVector(dis, 0.06), arka], 0.021, kabloMat);
+        /* Laptop fişinden çıkış payı 0.035 (eskiden 0.12): çıkış yönü breadboard'un sol ön köşesine bakıyor; 0.12'de
+           kablo köşenin içinden geçiyordu (oturmuşken de; 2026-10-19 örneklemesi: 26/200 nokta gövdede). Kurallar:
+           kablo hiçbir parçanın içinden geçmesin. 0.035'te borunun yüzeyi de (r 0.021) köşenin dışında. */
+        var cik = kabloBas.clone().addScaledVector(kabloYon, 0.035);
+        /* Ara noktalar (T5 incelemesi I-2, 2026-10-21). Eskiden ikisi de ÇEKİK fişin arkasından alınıyordu: fiş laptopa
+           doğru 0.58 çekilince orta nokta laptopun sağ arka köşesinin içine düşüyor, kablo gövdenin içinden geçiyordu
+           (0.60'ta 200 noktadan ≈ 60'ı). Şimdi:
+           - orta: TAKILI fişe göre (eskisiyle aynı yer), fiş çekildikçe (cekme 0 → 1) takılı fişin masadaki noktasına
+             kayar: kablo laptopun köşesini hep dışından dolanır.
+           - masa noktası: GERÇEK fişin 0.28 arkasında kalır. İncelemenin önerisi gibi o da takılı fişte kalsaydı çekik
+             fiş üstüne geldiğinde kablo fişin gövdesinin içinden yukarı kıvrılıyordu (fiş ≈ 0.45 dışarıdan itibaren),
+             0.20–0.30 arasında da masanın altına iniyordu.
+           Takılıyken (cekme 0) noktalar eskisiyle aynı. Test: test-sahne3b.mjs, "her 3B karesinde kablo laptopa ve fişe
+           girmiyor" (takılı, çekilirken, geri takılırken). */
+        var arkaTakili = ucTakili.clone().addScaledVector(dis, FIS_ARKA);
+        var orta = cik.clone().lerp(arkaTakili, 0.5);
+        orta.z += 0.22;
+        /* orta da kartla az kalkar (0.1·y; T5-D incelemesi, görsel M-4, 2026-10-21): yalnız masa noktası kalkarken fiş
+           çekik ve kart havadayken eğri ortadan önce masanın altına sarkıyordu (t 450'de merkez çizgisi 0.048 altta).
+           Oturmuşken y 0: eğri eskisiyle birebir aynı. Test: test-sahne3b.mjs "fiş çekikken kart inerken". */
+        orta.lerp(arkaTakili.clone().addScaledVector(dis, 0.28), cekme).setY(MASA_Y + 0.022 + 0.1 * kartDurum.y);
+        /* Masadaki ara nokta (arka + dis·0.28) kartla kalkar (0.4·y): kart havadayken kablo masadan fişe dik bir
+           çizgiyle kıvrılmasın. Oturmuşken y 0: bu nokta eskisiyle birebir aynı. */
+        kablo = tup([kabloBas, cik.setY(kabloBas.y - 0.012), orta,
+                     arka.clone().addScaledVector(dis, 0.28).setY(MASA_Y + 0.04 + 0.4 * kartDurum.y), arka.clone().addScaledVector(dis, 0.06), arka], KABLO_R, kabloMat);
         kablo.receiveShadow = true;
         kabloEgri = kablo.userData.egri;
         sahne.add(kablo);
       }
       veri.forEach(function (v, i) {
-        v.visible = takili && !!kabloEgri;
+        v.visible = takili && !!kabloEgri && kartDurum.evre === 'bitti';   // takma sürerken veri akmaz
         if (v.visible) v.position.copy(kabloEgri.getPointAt(dongu(1 - (zaman / 1900 + i / 3))));
       });
     }
@@ -841,17 +985,69 @@ window.Sahne3B = (function () {
       kameraYerlestir();
       renderer.render(sahne, kamera);
     }
+    /* Görünmez işaretlerin (takma ışıkları, halkalar, iğneler) shader'ı ilk göründükleri karede derlenmesin:
+       r149'da compile görünmez nesnelerin malzemelerini de derler (traverse). Takma ilk 600 ms'de takılmasın. */
+    renderer.compile(sahne, kamera);
     rafId = requestAnimationFrame(kare);
 
     function yoket() {
       calisiyor = false; cancelAnimationFrame(rafId);
+      svg.removeEventListener('wd-tak', takOlayi);
       if (io) io.disconnect(); if (ro) ro.disconnect();
       svg.classList.remove('s3b-gizli'); stage.classList.remove('s3b-acik', 's3b-hareketli');
       tuval.remove(); dugme.remove(); ipucu.remove(); renderer.dispose();
       kurulu = null;
     }
+    /* Kartın ekrandaki kutusu (NDC, {x0, x1, y0, y1}): Box3 köşelerinin kamerayla izdüşümü. Kadraj testi için. */
+    function kartEkran() {
+      kart.updateMatrixWorld(true);
+      var k = new THREE.Box3().setFromObject(kart), r = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+      if (k.isEmpty()) return null;
+      kamera.updateMatrixWorld();
+      [k.min.x, k.max.x].forEach(function (x) { [k.min.y, k.max.y].forEach(function (y) { [k.min.z, k.max.z].forEach(function (z) {
+        var v = new THREE.Vector3(x, y, z).project(kamera);
+        r.x0 = Math.min(r.x0, v.x); r.x1 = Math.max(r.x1, v.x); r.y0 = Math.min(r.y0, v.y); r.y1 = Math.max(r.y1, v.y);
+      }); }); });
+      Object.keys(r).forEach(function (a) { r[a] = +r[a].toFixed(3); });
+      return r;
+    }
+    var yuvarla = function (v) { return +(+v).toFixed(3); };
     return { stage: stage, svg: svg, yoket: yoket, renderer: renderer, hareket: hareket,
-      kart: function () { return { gorun: kart.visible, y: +(KART_Y + kartDurum.inis).toFixed(3), fis: fis.visible }; } };
+      kart: function () {
+        var p = kartDurum.p || POZ_YOK;
+        return { gorun: kart.visible, y: +(KART_Y + kartDurum.y).toFixed(3), fis: fis.visible, evre: kartDurum.evre, igne: igneSay,
+          hedef: yuvarla(p.hedef), bos: yuvarla(p.bos), halka: yuvarla(p.halka), olcu: kartDurum.olcu,
+          fisUc: fis.userData.fisUc == null ? null : +fis.userData.fisUc.toFixed(2), fisOlcu: fisOlcu, ekran: kartEkran() };
+      },
+      // Test ve ekran görüntüsü kancası: takmayı t ms'de dondurur (null: saate geri döner).
+      kartDondur: function (t) { kartDurum.dondur = t == null ? null : +t; },
+      // Test ve ekran görüntüsü kancası: USB kablosu eğrisinden n nokta, düz [x, y, z, …] (4 hane).
+      kabloNoktalari: function (n) {
+        if (!kabloEgri) return [];
+        var a = [];
+        kabloEgri.getSpacedPoints(Math.max(1, n - 1)).forEach(function (v) { a.push(+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)); });
+        return a;
+      },
+      /* Test kancası (I-2, 2026-10-21): kablonun geçtiği yerdeki parçaların TERS dünya matrisleri (three sütun sırası,
+         16 sayı), fişin kendi yerelindeki kutusu (glb Box3, SVG birimi: x = 0 gövdenin ön yüzü, metal +x), kablo
+         yarıçapı ve masa yüksekliği. Test kablo noktalarını laptopun glb yereline (blender/laptop.py: X = x·0.01,
+         Y = z·0.01, Z = y·0.01) ve fişin yereline çevirip "kablo hiçbir parçanın içinden geçmesin" kuralını sayar.
+         Görev F (2026-10-22): veri topunun yarıçapı (veriR, topun kendi geometrisinden) ve görünen topların son karedeki
+         ekran yeri (veri: NDC [x, y], gizli top null). Test topun kablonun dışına taşıp göründüğünü render pikselinden sayar. */
+      kabloCevre: function () {
+        var ters = function (o) {
+          o.updateMatrixWorld(true);
+          return o.matrixWorld.clone().invert().elements.map(function (v) { return +v.toFixed(6); });
+        };
+        return { laptop: ters(M.laptop), fis: ters(fis), r: KABLO_R, masaY: MASA_Y,
+          fisKutu: [fk.min.x, fk.min.y, fk.min.z, fk.max.x, fk.max.y, fk.max.z].map(function (v) { return +(v / S).toFixed(2); }),
+          veriR: veri[0].geometry.parameters.radius,
+          veri: veri.map(function (v) {
+            if (!v.visible) return null;
+            var e = v.position.clone().project(kamera);
+            return [+e.x.toFixed(4), +e.y.toFixed(4)];
+          }) };
+      } };
   }
 
   /* Sahne sonradan çiziliyor (WiringDiagram.mount); #wd-svg gelince kur. */
@@ -877,8 +1073,16 @@ window.Sahne3B = (function () {
 
   /* bilgi(): son karede çizilen üçgen/çağrı sayısı (test için: tuval boş mu). */
   return { kur: kur, get kurulu() { return !!kurulu; },
+    // Test ve ekran görüntüsü kancası: kart takmasını t ms'de dondur (null: saate dön). Playwright'a nesne gitmesin: null döner.
+    kartDondur: function (t) { if (kurulu) kurulu.kartDondur(t); return null; },
+    // Test ve ekran görüntüsü kancası: USB kablosunun eğrisinden n nokta, düz dizi (kablo tahtanın içinden geçmesin).
+    kabloNoktalari: function (n) { return kurulu ? kurulu.kabloNoktalari(n) : []; },
+    // Test kancası: kablonun çevresindeki parçaların (laptop, kartın fişi) ters dünya matrisleri + kablo yarıçapı
+    // + veri toplarının yarıçapı ve ekrandaki yeri.
+    kabloCevre: function () { return kurulu ? kurulu.kabloCevre() : null; },
     bilgi: function () {
       return kurulu ? { ucgen: kurulu.renderer.info.render.triangles, cagri: kurulu.renderer.info.render.calls,
+        kare: kurulu.renderer.info.render.frame,   // çizilen kare sayacı (test: "en çok N karede")
         hareket: kurulu.hareket.acik, yon: +kurulu.hareket.yon.toFixed(3), egim: +kurulu.hareket.egim.toFixed(3),
         kart: kurulu.kart ? kurulu.kart() : null } : null;
     } };

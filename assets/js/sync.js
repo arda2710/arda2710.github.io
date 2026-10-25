@@ -11,16 +11,15 @@
 (function () {
   'use strict';
 
-  /* Store yüklüyse onun sözlüğü tek kaynaktır; buradaki liste yalnızca
-     saf birleştirme testinin (test-merge.mjs, tarayıcısız) yedeğidir. */
-  var PROGRESS_KEYS = (window.Store && window.Store.PROGRESS_KEYS) || [
-    'badge_lesson_1_1', 'badge_lesson_1_2', 'badge_lesson_1_3', 'badge_lesson_1_4', 'badge_lesson_1_5', 'badge_lesson_1_6', 'badge_lesson_2_1', 'badge_lesson_2_2', 'badge_lesson_3_1',
-    'quiz_lesson_1_1_passed', 'quiz_lesson_1_2_passed', 'quiz_lesson_1_3_passed', 'quiz_lesson_1_4_passed',
-    'quiz_lesson_1_5_passed', 'quiz_lesson_1_6_passed', 'quiz_lesson_2_1_passed', 'quiz_lesson_2_2_passed', 'quiz_lesson_3_1_passed',
-    'fx_xp_v1', 'fx_claims_v1',
-    'cuzdan_esya_v1', 'cuzdan_hafta_v1', 'cuzdan_kalkan_v1', 'cuzdan_takili_v1',
-    'profile_v1', 'devam_v1'
-  ];
+  /* Store yüklüyse onun sözlüğü tek kaynaktır; aşağıdaki yedek yalnızca
+     saf birleştirme testinin (test-merge.mjs, tarayıcısız) içindir. Ders
+     anahtarları orada da elle yazılmaz, dersler.js'ten türer (2026-10-19). */
+  var PROGRESS_KEYS = (window.Store && window.Store.PROGRESS_KEYS) ||
+    (window.Dersler ? window.Dersler.ilerlemeAnahtarlari() : []).concat([
+      'fx_xp_v1', 'fx_claims_v1',
+      'cuzdan_esya_v1', 'cuzdan_hafta_v1', 'cuzdan_kalkan_v1', 'cuzdan_takili_v1',
+      'profile_v1', 'devam_v1'
+    ]);
 
   function parseObj(raw) {
     try { var v = JSON.parse(raw); return (v && typeof v === 'object') ? v : {}; }
@@ -36,7 +35,7 @@
     try { var v = JSON.parse(raw); return !!v && typeof v === 'object'; } catch (e) { return false; }
   }
 
-  /* devam_v1: { l15: { adim, enIleri, t, ilerledi? }, ... }. Ders bazında:
+  /* devam_v1: { <dersin XP öneki>: { adim, enIleri, t, ilerledi? }, ... }. Ders bazında:
      enIleri hiç küçülmez (geçilmiş kapı geri kapanmasın), "kaldığın yer"
      (adim) en son yazılan taraftan gelir. Eskiden bulut topluca kazanıyordu:
      yavaş ilk çekimde ya da çevrimdışı ilerlemede ders geri gidiyordu. */
@@ -101,6 +100,13 @@
 
   // ---------- Gecikmeli gönderim ----------
   var token = null, pending = {}, timer = null, unsubscribe = null;
+  /* Oturum nesli (2026-10-24): her start() ve stop() bir artırır. Yoldaki bir
+     isteğin cevabı geldiğinde nesil değişmişse cevap artık kimsenin değil: ne
+     ilerleme yazılır, ne sıraya geri konur, ne oturum kapatılır. Eskiden hesap
+     değişiminden sonra gelen eski 401 YENİ oturumu kapatabiliyor, eski çocuğun
+     değişiklikleri yeni çocuğun belirteciyle gidebiliyordu. Aynı öğrencinin
+     belirteci yenilenince (belirteciDegistir) nesil DEĞİŞMEZ. */
+  var nesil = 0;
 
   /* Sunucu cevabı iki şey taşıyabilir (2026-10-16):
      - token: süresi azalan belirtecin yenisi (kayan süre, learner-sync).
@@ -108,9 +114,12 @@
      - 401 belirtec-gecersiz: belirteç gerçekten bitmiş. Eskiden bu da "ağ
        yok" sayılıp sessizce yutuluyordu, ilerleme buluta hiç gitmiyordu.
        Artık learner.js'e haber verilir, o da giriş ekranını açıklamayla açar.
-     Çağıran bu kancaları API.onToken / API.onExpired ile bağlar. */
-  function cevabiIsle(res) {
-    if (res && typeof res.token === 'string' && res.token) {
+     Çağıran bu kancaları API.onToken / API.onExpired ile bağlar.
+     gonderilen: isteğin gittiği belirteç. Bu arada belirteç değiştiyse
+     (yönetici kendi şifresini değiştirdi) eski isteğin yenilediği belirteç
+     yenisinin üstüne yazılmaz: o eski sürümle imzalı, artık geçersiz. */
+  function cevabiIsle(res, gonderilen) {
+    if (res && typeof res.token === 'string' && res.token && gonderilen === token) {
       token = res.token;
       if (typeof API.onToken === 'function') { try { API.onToken(res.token); } catch (e) {} }
     }
@@ -121,37 +130,126 @@
     return !!(err && err.context && err.context.status === 401);
   }
 
-  function bitti() {
+  /* 401'in NEDENİ cevabın gövdesinde (2026-10-24, yönetici paneli): belirteç
+     bitmiş (belirtec-gecersiz), hesap dondurulmuş (hesap-donduruldu) ya da
+     silinmiş (hesap-yok). Giriş ekranı nedene göre konuşur (learner-ui
+     renderLogin). Gövde okunamazsa ya da 1,5 sn'de gelmezse bugünkü gibi
+     "oturum bitti" sayılır: çocuk hiçbir durumda girişli görünüp ilerlemesi
+     buluta gitmeyen hâlde kalmaz. */
+  function hataKodu(err) {
+    var varsayilan = 'belirtec-gecersiz';
+    var ctx = err && err.context;
+    if (!ctx || typeof ctx.json !== 'function') return Promise.resolve(varsayilan);
+    return new Promise(function (resolve) {
+      var oldu = false;
+      function ver(k) { if (!oldu) { oldu = true; resolve(k); } }
+      setTimeout(function () { ver(varsayilan); }, 1500);
+      try {
+        Promise.resolve(ctx.json()).then(function (b) {
+          ver(b && typeof b.error === 'string' && b.error ? b.error.slice(0, 40) : varsayilan);
+        }, function () { ver(varsayilan); });
+      } catch (e) { ver(varsayilan); }
+    });
+  }
+
+  /* Oturum biter: senkron HEMEN durur (yeni istek gitmez), neden okununca
+     learner.js'e haber verilir. */
+  function bitti(err) {
     var cagir = API.onExpired;
     stop();
-    if (typeof cagir === 'function') { try { cagir(); } catch (e) {} }
+    hataKodu(err).then(function (kod) {
+      if (typeof cagir === 'function') { try { cagir(kod); } catch (e) {} }
+    });
+  }
+
+  /* Sunucunun YAZMADIĞI anahtarlar (2026-10-19): learner-sync izin listesinde
+     olmayanı (yeni ders, _shared/dersler.ts üretilip fonksiyon yeniden
+     dağıtılmadan yayınlanmış) ya da değer sınırını aşanı cevapta
+     "reddedilen" diye döndürür. Eskiden istemci buna bakmıyordu: rozet
+     buluta gitmiş sanılıyor, "Ben başkasıyım" uyarmadan çıkıyor ve hesap
+     değişiminde (clearProgress) rozet kayboluyordu. Artık bekleyen sayılır
+     (sonraki gönderimde yeniden denenir) ve konsola yazılır. */
+  function reddedilenleriGeriKoy(res, changes) {
+    var red = res && Array.isArray(res.reddedilen) ? res.reddedilen : [];
+    if (!red.length || !token) return;
+    for (var i = 0; i < red.length; i++) {
+      var k = red[i];
+      if (Object.prototype.hasOwnProperty.call(changes, k) && !(k in pending)) pending[k] = changes[k];
+    }
+    try { console.warn('[sync] sunucu bu anahtarları yazmadı (learner-sync izin listesi ya da değer sınırı): ' + red.join(', ')); } catch (e) {}
   }
 
   /* Yolda olan gönderim: "Ben başkasıyım" bunun bitmesini bekleyebilsin. */
   var yolda = 0;
+  /* Duraklatma (2026-10-24 inceleme bulgusu): yönetici KENDİ şifresini
+     değiştirirken ya da kendi oturumlarını kapatırken sunucu oturum sürümünü
+     artırır. O arada eski belirteçle yolda olan bir gönderimin 401'i bu
+     cihazın oturumunu kapatıyordu (yeni belirteç daha gelmeden; panel de
+     kapanıyor, gösterilecek yeni şifre kayboluyordu). duraklat(): bekleyenler
+     eski (henüz geçerli) belirteçle gönderilir, yoldakilerin bitmesi beklenir,
+     sonra yeni gönderim olmaz; değişiklikler sırada birikir. surdur(): yeni
+     belirteçle (belirteciDegistir) kaldığı yerden.
+     durak bir SAYAÇ: iki işlem üst üste binerse (şifre sürerken "oturumları kapat"
+     da basıldı) ilkinin surdur()'ü ikincisi sürerken senkronu açmasın. Yeni oturum
+     (start/stop) sıfırlar. */
+  var durak = 0, yoldakiler = [];
+  function izle(soz) {
+    yoldakiler.push(soz);
+    function birak() { var i = yoldakiler.indexOf(soz); if (i !== -1) yoldakiler.splice(i, 1); }
+    soz.then(birak, birak);
+    return soz;
+  }
 
   /* Döner: söz — true = bekleyen her şey buluta ulaştı. */
   function flush() {
     if (timer) { clearTimeout(timer); }
     timer = null;
+    if (durak) return Promise.resolve(false);   // duraklatıldı: bekleyenler sırada kalır
     if (!token || !window.Cloud || !window.Cloud.enabled()) return Promise.resolve(false);
     var changes = pending; pending = {};
     if (!Object.keys(changes).length) return Promise.resolve(true);
     yolda++;
-    return window.Cloud.call('learner-sync', { token: token, changes: changes })
-      .then(cevabiIsle)
-      .then(function () { yolda--; return Object.keys(pending).length === 0; })
+    var buNesil = nesil, gonderilen = token;
+    return izle(window.Cloud.call('learner-sync', { token: gonderilen, changes: changes })
+      .then(function (res) {
+        yolda--;
+        if (buNesil !== nesil) return false;   // bu arada oturum değişti
+        cevabiIsle(res, gonderilen);
+        reddedilenleriGeriKoy(res, changes);
+        return Object.keys(pending).length === 0;
+      })
       .catch(function (err) {
         yolda--;
+        if (buNesil !== nesil) return false;
         /* Belirteç bitmişse yeniden denemenin anlamı yok; değişiklikler
            zaten localStorage'da (tek gerçek kaynak), yeniden girişte ilk
-           çekim hepsini buluta taşır. */
-        if (bittiMi(err)) { bitti(); return false; }
+           çekim hepsini buluta taşır. İSTİSNA: istek giderken belirteç
+           yenilendiyse (belirteciDegistir) bu 401 eski belirtecin cevabı:
+           oturum kapanmaz, değişiklikler yenisiyle yeniden gider. */
+        if (bittiMi(err) && gonderilen === token) { bitti(err); return false; }
         /* Ağ yoksa kayıp olmasın: değişiklikler sıraya geri konur,
            bir sonraki yazmada yeniden denenir. Ders akışı beklemez. */
         for (var k in changes) if (!(k in pending)) pending[k] = changes[k];
+        if (bittiMi(err) && !timer) timer = setTimeout(flush, 1500);
         return false;
-      });
+      }));
+  }
+
+  /* Döner: söz — yoldaki her gönderim (ilk çekim dahil) bitince çözülür; o andan
+     surdur()'e kadar yeni gönderim yok. Senkron çalışmıyorsa hemen çözülür. */
+  function duraklat() {
+    var once = flush();   // bekleyenler, sürüm artmadan önce, eski belirteçle
+    durak++;
+    var hepsi = yoldakiler.concat([once, API.ready]).map(function (s) {
+      return Promise.resolve(s).then(null, function () {});
+    });
+    return Promise.all(hepsi).then(function () { return true; });
+  }
+  function surdur() {
+    if (!durak) return;
+    durak--;
+    if (durak) return;   // başka bir işlem hâlâ sürüyor
+    if (token && Object.keys(pending).length && !timer) timer = setTimeout(flush, 1500);
   }
 
   /* Gönderilmemiş değişiklik var mı? ("Ben başkasıyım" uyarısı için.) */
@@ -178,7 +276,10 @@
   if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', sonGonderim);
 
   function start(activeToken) {
+    nesil++;
+    var buNesil = nesil;
     token = activeToken;
+    durak = 0;   // önceki oturumun duraklatması yeni oturuma geçmez
     if (unsubscribe) unsubscribe();
     unsubscribe = window.Store.subscribe(function (key, value) {
       if (PROGRESS_KEYS.indexOf(key) === -1) return;
@@ -195,15 +296,19 @@
        "Hesaplar arasi gezinme"). */
     var ilkCekim = Promise.resolve(false);
     if (window.Cloud && window.Cloud.enabled()) {
-      ilkCekim = window.Cloud.call('learner-sync', { token: token, changes: {} })
-        .then(cevabiIsle)
+      ilkCekim = window.Cloud.call('learner-sync', { token: activeToken, changes: {} })
         .then(function (res) {
+          /* Oturum bu arada kapandıysa (Ben başkasıyım, süre) ya da başka
+             öğrenci girdiyse bu ilerleme artık bu cihazın çalışma alanına
+             yazılmaz. */
+          if (buNesil !== nesil) return false;
+          cevabiIsle(res, activeToken);
           var merged = mergeProgress(window.Store.snapshot(), (res && res.progress) || {});
           window.Store.applySnapshot(merged);
           return true;
         })
         .catch(function (err) {
-          if (bittiMi(err)) bitti();
+          if (buNesil === nesil && bittiMi(err) && token === activeToken) bitti(err);
           return false;   /* çevrimdışı: yerel veriyle devam */
         });
     }
@@ -212,16 +317,29 @@
   }
 
   function stop() {
+    nesil++;
     if (unsubscribe) { unsubscribe(); unsubscribe = null; }
     if (timer) { clearTimeout(timer); timer = null; }
-    token = null; pending = {};
+    token = null; pending = {}; durak = 0;
+  }
+
+  /* Aynı öğrencinin YENİ belirteci (2026-10-24): yönetici kendi şifresini
+     değiştirince ya da öbür cihazlardaki oturumlarını kapatınca sunucu bu
+     cihaza yenisini verir, eskisi artık geçersiz (oturum sürümü). Senkron
+     durmadan yenisiyle sürer; nesil değişmez, öğrenci aynı. Senkron
+     çalışmıyorsa (hesapsız mod, oturum kapalı) dokunulmaz. */
+  function belirteciDegistir(t) {
+    if (!token || typeof t !== 'string' || !t) return false;
+    token = t;
+    return true;
   }
 
   /* ready: son start()'in ilk çekimi. Hiç başlatılmadıysa çözülmüş
      bir söz — bekleyen taraf hesapsız modda da takılı kalmasın. */
   var API = {
     mergeProgress: mergeProgress, start: start, stop: stop, ready: Promise.resolve(false),
-    flush: flush, bekleyenVar: bekleyenVar,
+    flush: flush, bekleyenVar: bekleyenVar, belirteciDegistir: belirteciDegistir,
+    duraklat: duraklat, surdur: surdur,
     onToken: null, onExpired: null
   };
   window.Sync = API;

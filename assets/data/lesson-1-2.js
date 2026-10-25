@@ -1,6 +1,7 @@
+/* Ders 1.2 — Harici LED Devresi.
+   Kimlik (numara, modül, ad, rozet adı, XP öneki, quiz/rozet anahtarı, sıradaki ders)
+   assets/js/dersler.js'te; bu dosya yalnız dersin içeriğini taşır. */
 window.LESSON_DATA_1_2 = {
-  "xpPrefix": "l12",
-  "quizStorageKey": "quiz_lesson_1_2_passed",
   "materials": {
     "icon": "icon-box",
     "items": [
@@ -58,7 +59,9 @@ window.LESSON_DATA_1_2 = {
     {
       "//desc-adim4": "BOŞ BIRAKILDI (2026-09-19). Bu paragraf iki satır tutuyordu ve rehber kartının söylediğini tekrarlıyordu; 57px'lik yeri yüzünden Geri/İleri çubuğu ekranın altında kalıyordu. Taşıdığı iki bilgi kaybolmadı: 'devreyi kur' -> başlık + rehber kartı, 'kod aşağıda çıkacak' -> boş tezgahta rehber kartının ikinci satırı (wiring-diagram.js paintGuide).",
       "title": "Adım 4: Devreyi Kur",
-      "desc": ""
+      "desc": "",
+      "//aiHelp": "Ekranda GÖRÜNMEZ: yalnız site içi AI yardımcısına giden adım notu (tools/ai-promptlar.mjs -> sunucu). Ekran metni boş olduğu için model bu adımda kodun da yüklendiğini buradan öğrenir (2026-10-21; metin Arda onayına bağlı).",
+      "aiHelp": "Bu adımda kodu da yüklüyorum: devre bitince aşağıda çıkan kodu Arduino IDE'de karta yükleyip “Yükledim, uyguladım” düğmesine basıyorum; ikisi bitmeden İleri açılmıyor. LED'e Adım 5'te bakılacak."
     },
     {
       "title": "Adım 5: Kodu Çalıştır",
@@ -66,7 +69,9 @@ window.LESSON_DATA_1_2 = {
     },
     {
       "title": "Adım 6: Kodu Keşfet",
-      "desc": "Kod, Ders 1.1'deki mantıkla neredeyse aynı — tek fark, <code>neopixelWrite</code> yerine daha basit bir komut olan <code>digitalWrite</code> kullanmamız ve ışığın kartın içinde değil, senin kurduğun devrede <strong>D5</strong> pinine bağlı olması. Koda satır satır tıklayarak her satırın ne işe yaradığını öğren, sonra alttaki 3 görevi dene."
+      "desc": "Kod, Ders 1.1'deki mantıkla neredeyse aynı — tek fark, <code>neopixelWrite</code> yerine daha basit bir komut olan <code>digitalWrite</code> kullanmamız ve ışığın kartın içinde değil, senin kurduğun devrede <strong>D5</strong> pinine bağlı olması. Koda satır satır tıklayarak her satırın ne işe yaradığını öğren, sonra alttaki 3 görevi dene.",
+      "//aiHelp": "Ekranda GÖRÜNMEZ (bkz. Adım 4). Bu adımda bir de SEN YAP kutusu var; adım türü başlıktan 'Kodu Keşfet' çıktığı için cevap koruması buradan gelir (2026-10-21; metin Arda onayına bağlı).",
+      "aiHelp": "Bu adımda ekrandaki SEN YAP kutusundaki 3 görevi de kendi başıma deniyorum; ekran cevabı söylemiyor, sen de görevlerin cevabını söyleme, yalnız düşündüren bir ipucu ver."
     },
     {
       "title": "Adım 7: Sınavı Geç",

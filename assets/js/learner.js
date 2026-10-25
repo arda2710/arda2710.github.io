@@ -29,7 +29,35 @@
      Giriş ekranı bunu okuyup "Oturumun bitti, şifreni yaz" der ve kullanıcı
      adını hazır yazar. Cihaza ait, buluta gitmez. */
   var EXPIRED_KEY = 'learner_expired_v1';
+  /* Yönetici panelinin şifreyle açılan oturumu (yonetici.js, 2026-10-24):
+     sekmeye ait (sessionStorage). Öğrenci oturumu biterse, "Ben başkasıyım"
+     denirse ya da yeni giriş olursa SİLİNİR: ortak okul bilgisayarında açık
+     kalan bir yönetici oturumuyla sonraki çocuk hesap silemesin. */
+  var YONETICI_KEY = 'yonetici_oturum_v1';
+  /* Taşınmaz çalışma alanı (2026-10-24 inceleme bulgusu; Arda'nın kararına
+     açık, F-duzeltme): oturum hesap SİLİNDİĞİ (hesap-yok) ya da DONDURULDUĞU
+     (hesap-donduruldu) için bittiyse cihazdaki ilerleme o hesabındır. Aynı
+     cihazda açılan YENİ hesap onu "Senin mi?" sorusuyla sahiplenemez: yoksa
+     dondurma ve silme bir hesap açmakla aşılırdı. Yeni hesap temiz başlar;
+     dondurulan hesabın ilerlemesi sunucuda durur, çözülünce kendi hesabıyla
+     girince iner. Cihaza ait işaret, buluta gitmez; yeni oturum ya da
+     "Ben başkasıyım" kaldırır. */
+  var TASINMAZ_KEY = 'learner_workspace_tasinmaz_v1';
   var session = null;
+
+  function yoneticiOturumunuSil() {
+    try { sessionStorage.removeItem(YONETICI_KEY); } catch (e) { /* gizli sekme */ }
+  }
+  function tasinmazYap(neden) {
+    try { localStorage.setItem(TASINMAZ_KEY, neden); } catch (e) { /* gizli sekme */ }
+  }
+  function tasinmazKaldir() {
+    try { localStorage.removeItem(TASINMAZ_KEY); } catch (e) { /* gizli sekme */ }
+  }
+  /* Cihazdaki ilerleme yeni açılan hesaba taşınabilir mi? (learner-ui göç sorusu) */
+  function yerelTasinabilir() {
+    try { return !localStorage.getItem(TASINMAZ_KEY); } catch (e) { return true; }
+  }
 
   try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { session = null; }
 
@@ -62,13 +90,20 @@
      reddetti. Eskiden bu sessizdi: çocuk girişli görünüyor, ilerlemesi
      buluta gitmiyordu. Şimdi oturum kapanır, ama ÇALIŞMA ALANI ve sahibi
      KALIR — aynı çocuk yeniden girince adopt() hiçbir şeyi silmez, aradaki
-     ilerleme ilk çekimle buluta gider. */
-  function expire() {
+     ilerleme ilk çekimle buluta gider.
+     neden (2026-10-24): sunucunun 401 kodu (sync.js okur). 'hesap-donduruldu'
+     ve 'hesap-yok'ta giriş ekranı başka konuşur (learner-ui renderLogin);
+     yoksa ya da başka bir kodsa bugünkü "oturumun kapandı" ekranı. */
+  function expire(neden) {
     if (!session) return;
     var l = session.learner || {};
+    var iz = { username: l.username || '', name: l.display_name || '' };
+    if (typeof neden === 'string' && neden) iz.neden = neden;
     try {
-      localStorage.setItem(EXPIRED_KEY, JSON.stringify({ username: l.username || '', name: l.display_name || '' }));
+      localStorage.setItem(EXPIRED_KEY, JSON.stringify(iz));
     } catch (e) { /* gizli sekme */ }
+    if (neden === 'hesap-yok' || neden === 'hesap-donduruldu') tasinmazYap(neden);
+    yoneticiOturumunuSil();
     if (window.Sync) window.Sync.stop();
     session = null;
     persist();
@@ -85,17 +120,38 @@
       try {
         localStorage.setItem(EXPIRED_KEY, JSON.stringify({ username: l0.username || '', name: l0.display_name || '' }));
       } catch (e) { /* gizli sekme */ }
+      yoneticiOturumunuSil();
       session = null;
       persist();
     }
   }
+
+  /* Sahipsiz yönetici oturumu (2026-10-24 inceleme bulgusu): yb sekmeye ait
+     (sessionStorage) ve sayfa yenilenince de durur. Öbür sekmede "Ben
+     başkasıyım", oturum bitişi ya da başka hesapla giriş bu sekmenin
+     sessionStorage'ına ulaşamaz; bu sekme 'storage' olayıyla yeniden yüklenir
+     (aşağıda) ve açılışta yb'yi burada bırakmaz: oturum yoksa ya da yb başka
+     bir kullanıcı adına yazılmışsa silinir. Ortak bilgisayarda sonraki çocuk,
+     açık kalan sekmede yöneticinin yb'sini devtools'la kullanamasın. */
+  (function sahipsizYoneticiOturumu() {
+    var ham = null;
+    try { ham = sessionStorage.getItem(YONETICI_KEY); } catch (e) { return; }
+    if (ham === null) return;
+    var o = null;
+    try { o = JSON.parse(ham); } catch (e) { o = null; }
+    var ad = (session && session.token && session.learner) ? String(session.learner.username || '').toLowerCase() : '';
+    if (!ad || !o || o.username !== ad) yoneticiOturumunuSil();
+  })();
 
   /* Başka sekmede hesap değişti (2026-10-16 denetim bulgusu): localStorage
      bütün sekmelerde ortak, ama fx.js XP'yi açılışta belleğe alıyor. Okulda
      önceki çocuğun açık kalan sekmesinde tıklanınca onun XP'si ve "kaldığın
      yer"i yeni çocuğun hesabına yazılıyordu. Bu sekme bayatladıysa senkron
      durur ve sayfa yeniden yüklenir (yeni hesapla ya da giriş ekranıyla).
-     Aynı çocuğun belirteci yenilendiyse yalnız bellekteki oturum güncellenir. */
+     Aynı çocuğun belirteci yenilendiyse yalnız bellekteki oturum güncellenir;
+     senkron da yenisine geçer (2026-10-24): yönetici öbür sekmede kendi
+     şifresini değiştirdiyse eski belirteç artık geçersiz, bu sekme onunla
+     gönderip 401 alır ve oturumu kapanırdı. */
   window.addEventListener('storage', function (e) {
     if (e.key !== null && e.key !== SESSION_KEY && e.key !== OWNER_KEY) return;
     var yeni = null;
@@ -103,11 +159,18 @@
     var buId = session && session.learner ? String(session.learner.id) : null;
     var yeniId = yeni && yeni.token && yeni.learner ? String(yeni.learner.id) : null;
     if (buId === yeniId) {
-      if (session && yeni && yeni.token) session.token = yeni.token;
+      if (session && yeni && yeni.token && yeni.token !== session.token) {
+        session.token = yeni.token;
+        if (window.Sync && typeof window.Sync.belirteciDegistir === 'function') window.Sync.belirteciDegistir(yeni.token);
+      }
       return;
     }
     if (window.Sync) window.Sync.stop();
     session = null;   // depoya YAZMA: depo artık öbür sekmenin
+    /* Kimlik değişti (çıkış, "Ben başkasıyım", başka hesap): bu sekmenin
+       yönetici oturumu da gider (2026-10-24 inceleme bulgusu). Aynı kimliğin
+       belirteç yenilemesi (yukarıdaki dal) yb'ye DOKUNMAZ. */
+    yoneticiOturumunuSil();
     window.location.reload();
   });
 
@@ -164,6 +227,8 @@
     persist();
     setOwner(yeni);
     bitenOturumuUnut();
+    tasinmazKaldir();         // çalışma alanı artık bu oturumun (başkasınınsa yukarıda temizlendi)
+    yoneticiOturumunuSil();   // yeni giriş = yönetici paneli şifreyi yeniden sorar
     // Profil bilgisini mevcut Profile modülünün beklediği biçime yaz
     if (data.learner && data.learner.display_name) {
       window.Store.setJSON('profile_v1', {
@@ -182,7 +247,8 @@
      PROGRESS_KEYS içinde). */
   function register(bilgi, opts) {
     if (!window.Cloud || !window.Cloud.enabled()) return Promise.reject(new Error('bulut-kapali'));
-    var adoptLocal = !!(opts && opts.adoptLocal === true);
+    // Silinen/dondurulan hesabın çalışma alanı yeni hesaba geçmez (TASINMAZ_KEY), soru sorulmuş olsa da.
+    var adoptLocal = !!(opts && opts.adoptLocal === true) && yerelTasinabilir();
     var localSnapshot = null;
     if (adoptLocal) {
       localSnapshot = window.Store.snapshot();
@@ -238,6 +304,21 @@
        değişti mi" sorusunu temiz bir sayfadan sorsun. */
     try { localStorage.removeItem(OWNER_KEY); } catch (e) { /* gizli sekme */ }
     bitenOturumuUnut();
+    tasinmazKaldir();
+    yoneticiOturumunuSil();
+  }
+
+  /* Aynı öğrencinin yeni belirteci (2026-10-24, yönetici paneli): kendi
+     şifresini değiştirince ya da öbür cihazlardaki oturumlarını kapatınca
+     sunucu eski belirteçleri geçersiz kılar (oturum sürümü) ve bu cihaza
+     yenisini verir. Oturuma ve senkrona yazılır; bu cihaz açık kalır.
+     Öbür sekmeler 'storage' olayıyla yenisine geçer (yukarıda). */
+  function belirteciGuncelle(t) {
+    if (!session || typeof t !== 'string' || !t) return false;
+    session.token = t;
+    persist();
+    if (window.Sync && typeof window.Sync.belirteciDegistir === 'function') window.Sync.belirteciDegistir(t);
+    return true;
   }
 
   if (isActive() && window.Sync) window.Sync.start(session.token);
@@ -249,8 +330,15 @@
     token: function () { return session ? session.token : null; },
     register: register, login: login, recover: recover,
     switchBox: switchBox,
-    /* Süresi biten oturumun izi ({ username, name }) ya da null. */
+    /* Süresi biten oturumun izi ({ username, name, neden? }) ya da null. */
     expiredSession: bitenOturum,
-    expire: expire
+    /* İzi siler: silinmiş hesabın (neden 'hesap-yok') kullanıcı adı giriş
+       ekranına bir daha hazır gelmesin (learner-ui renderLogin). */
+    bitenOturumuUnut: bitenOturumuUnut,
+    expire: expire,
+    belirteciGuncelle: belirteciGuncelle,
+    /* false: cihazdaki ilerleme silinen/dondurulan hesabın, yeni hesaba taşınmaz
+       (learner-ui "Senin mi?" sorusunu sormaz). */
+    yerelTasinabilir: yerelTasinabilir
   };
 })();

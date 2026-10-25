@@ -8,17 +8,13 @@
    sütununa, modülün önündeki deliğe: R→D5 (MI), Y→D6 (MC), G→D9, GND→üst GND.
    wiring-diagram.js trafikModulu düzeni, görünüm Blender (blender/trafik-modul.py DIK=1).
    dk0150 hâlâ "3 LED + 3 direnç + breadboard" diyor: Özgür'e bildirilecek (sapma).
+   Kimlik (numara, modül, ad, rozet adı, XP öneki, quiz/rozet anahtarı, sıradaki ders)
+   assets/js/dersler.js'te; bu dosya yalnız dersin içeriğini taşır.
    */
 window.LESSON_DATA_1_6 = {
-  "xpPrefix": "l16",
-  "quizStorageKey": "quiz_lesson_1_6_passed",
   "ders": {
-    "no": "1.6",
-    "ad": "Trafik Lambası",
-    "rozet": "Altıncı Kıvılcım",
     "rozetAlt": "Deneyap Atölyem - Trafik Lambası dersini başarıyla tamamladın! Modül 1 bitti.",
     "kutlamaAlt": "Ders 1.6 tamamlandı — Modül 1'in sonu: üç LED, gerçek bir trafik lambası!",
-    "sonraki": { "href": "lesson-2-1.html", "label": "Ders 2.1", "baslik": "Modül 1 tamam! Sıradaki: Ders 2.1", "metin": "Altı dersin hepsini bitirdin. Modül 2'de kartın sana ne yaptığını bilgisayar ekranına yazacak: Seri Monitör." },
     "trafikModulu": true,
     "ledSirasi": [
       { "pin": "D5", "renk": { "kapali": "#7A2A24", "yanik": "#FF3B26", "isik": "#FF5A45" } },

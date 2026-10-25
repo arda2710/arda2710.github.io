@@ -111,6 +111,208 @@
   from { opacity: 0; transform: scale(0.92) translateY(18px); }
   to   { opacity: 1; transform: scale(1) translateY(0); }
 }
+/* Kartın içi sırayla yükselir (başlık, açıklama, alanlar, düğme).
+   :where ile özgüllük sıfır: kendi animasyonu olan bir öğe
+   (.learner-code-spin vb.) bunu ezer. */
+:where(.learner-gate-card) > * {
+  animation: learnerRiseIn 460ms var(--easing-spring) both;
+  animation-delay: calc(120ms + var(--k, 0) * 55ms);
+}
+:where(.learner-gate-card) > :nth-child(2) { --k: 1; }
+:where(.learner-gate-card) > :nth-child(3) { --k: 2; }
+:where(.learner-gate-card) > :nth-child(4) { --k: 3; }
+:where(.learner-gate-card) > :nth-child(5) { --k: 4; }
+:where(.learner-gate-card) > :nth-child(6) { --k: 5; }
+:where(.learner-gate-card) > :nth-child(n+7) { --k: 6; }
+@keyframes learnerRiseIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Kartın tepesinde logonun beş rengi (profil penceresiyle aynı şerit). */
+.learner-gate-serit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 7px;
+  display: flex;
+  pointer-events: none;
+}
+.learner-gate-serit i { flex: 1; }
+.learner-gate-serit i:nth-child(1) { background: var(--renk-kirmizi); }
+.learner-gate-serit i:nth-child(2) { background: var(--renk-turuncu); }
+.learner-gate-serit i:nth-child(3) { background: var(--renk-sari); }
+.learner-gate-serit i:nth-child(4) { background: var(--renk-mavi); }
+.learner-gate-serit i:nth-child(5) { background: var(--renk-acikmavi); }
+:where(.learner-gate-card) > .learner-gate-serit {
+  transform-origin: left center;
+  animation: learnerIntroSerit 560ms var(--easing-default) 80ms both;
+}
+/* Açıklama kutusunun ikonu kart oturunca bir kez zıplar. */
+.learner-gate-what-icon { animation: learnerIkonZipla 720ms var(--easing-spring) 620ms both; }
+@keyframes learnerIkonZipla {
+  0%   { transform: scale(0.5) rotate(-18deg); }
+  55%  { transform: scale(1.18) rotate(8deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+/* ---------- GİRİŞ GÖSTERİSİ (learner-ui.js girisGosterisi) ----------
+   Sahne kartın üstünde durur; bitene kadar kart ve içi görünmez,
+   sınıf kalkınca kartın kendi giriş animasyonları baştan oynar. */
+.learner-gate { transition: background 500ms var(--easing-default); }
+/* Gösteriye GİRİŞ anında olur, solma yok (Arda 2026-10-25: "siteyi açarken
+   anlık blurlu site geliyor"). openGate içindeki focus() stili erkenden
+   hesaplatıyor; kapı önce yarı saydam + blur arka planla sayılıyor, sonra
+   bu sınıf gelince 500 ms'de opaklaşıyordu. O arada örtü kalktığı için site
+   bulanık görünüyordu (ölçüm: 361–905 ms, alfa 0,5 → 0,97). Gösteriden
+   ÇIKIŞ yine solarak olur: sınıf kalkınca yukarıdaki geçiş işler. */
+.learner-gate--intro { background: var(--color-bg); transition: none; }
+.learner-gate--intro .learner-gate-card,
+.learner-gate--intro .learner-gate-card > * { opacity: 0; animation: none; }
+/* Görünmez kart tıklamayı yutmasın: atlatan tıklama "Devam"a denk gelirse
+   boş form gönderiliyordu. */
+.learner-gate--intro .learner-gate-card { pointer-events: none; }
+/* Bağlantılı geçiş: sahnedeki yazı/logo/şerit karttaki etikete ve şeride
+   uçarken kartın etiketi ve şeridi saklı durur (.baglaniyor); inince
+   yerinde kalır, kendi giriş animasyonunu yeniden oynamaz (.baglandi). */
+.learner-gate-card.baglaniyor { animation: none; }
+.learner-gate-card.baglaniyor > .learner-gate-eyebrow,
+.learner-gate-card.baglaniyor > .learner-gate-serit { animation: none; opacity: 0; }
+/* Kartın içi kart görünür olurken yükselir (--gecis-bekle learner-ui.js'ten).
+   .baglandi'de de aynı gecikme kalır: geçiş bitince kısalsaydı, henüz
+   bitmemiş animasyon (ikon zıplaması) ortasından atlardı. */
+.learner-gate-card.baglaniyor > *,
+.learner-gate-card.baglandi > * { animation-delay: calc(var(--gecis-bekle, 0ms) + 120ms + var(--k, 0) * 55ms); }
+.learner-gate-card.baglaniyor .learner-gate-what-icon,
+.learner-gate-card.baglandi .learner-gate-what-icon { animation-delay: calc(var(--gecis-bekle, 0ms) + 620ms); }
+/* Gösteri sürerken ikon zıplamasını harcama: kart görününce oynasın. */
+.learner-gate--intro .learner-gate-what-icon { animation: none; }
+.learner-gate-card.baglandi > .learner-gate-eyebrow,
+.learner-gate-card.baglandi > .learner-gate-serit { animation: none; }
+/* Uçuş bitince kartın kendi açılış animasyonu yeniden BAŞLAMASIN: başlarsa
+   kart bir an kaybolup geri geliyordu (Arda: "login penceresi geldi geri
+   gitti geri geldi"). */
+.learner-gate-card.baglandi { animation: none; }
+
+/* tema.js: hesabı olmayan ziyaretçide sayfa ilk karede örtülür, giriş
+   kapısı açılınca (learner-ui.js requireAccount) örtü kalkar. Kapının
+   kendisi örtünün altında kalmaz. */
+html.kapi-bekliyor { background: var(--color-bg); }
+html.kapi-bekliyor body > *:not(.learner-gate) { visibility: hidden !important; }
+
+.learner-intro {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px;
+  pointer-events: none;
+  text-align: center;
+}
+.learner-intro.kalkiyor { animation: learnerIntroOut 420ms var(--easing-default) forwards; }
+@keyframes learnerIntroOut {
+  to { opacity: 0; transform: translateY(-40px) scale(0.94); }
+}
+
+.learner-intro-logo {
+  width: clamp(64px, 16vw, 88px);
+  height: auto;
+  overflow: visible;
+  animation: learnerIntroLogo 1000ms var(--easing-spring) both;
+}
+@keyframes learnerIntroLogo {
+  0%   { transform: scale(0.6) rotate(-30deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+.learner-intro-halka {
+  fill: none;
+  stroke: var(--renk-kirmizi);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transform: rotate(-90deg);
+  transform-origin: 12px 12px;
+  animation: learnerIntroCiz 700ms var(--easing-default) 120ms forwards;
+}
+@keyframes learnerIntroCiz { to { stroke-dashoffset: 0; } }
+.learner-intro-simsek {
+  fill: var(--renk-sari);
+  stroke: var(--renk-turuncu-koyu);
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+  transform-origin: 12px 12px;
+  animation: learnerIntroSimsek 600ms var(--easing-spring) 700ms both;
+}
+@keyframes learnerIntroSimsek {
+  0%   { opacity: 0; transform: scale(0) rotate(-20deg); }
+  60%  { opacity: 1; transform: scale(1.25) rotate(6deg); filter: drop-shadow(0 0 6px var(--renk-sari)); }
+  100% { opacity: 1; transform: scale(1) rotate(0); filter: drop-shadow(0 0 0 transparent); }
+}
+
+.learner-intro-yazi {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.28em;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: clamp(36px, 10vw, 64px);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+}
+.learner-intro-kelime { display: inline-flex; white-space: nowrap; }
+/* styles.css'teki "* { font-family: body }" span'ları Nunito'ya çekiyor. */
+.learner-intro-kelime,
+.learner-intro-harf { font-family: inherit; }
+.learner-intro-harf {
+  display: inline-block;
+  /* Harfler sakin düşer (Arda: "çok hızlı"): ~2,3 sn'de hepsi oturur. */
+  animation: learnerIntroHarf 600ms var(--easing-spring) both;
+  animation-delay: calc(820ms + var(--i) * 70ms);
+}
+@keyframes learnerIntroHarf {
+  0%   { opacity: 0; transform: translateY(-0.7em) scale(0.6) rotate(-10deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0); }
+}
+.learner-intro-harf.r-kirmizi  { color: var(--renk-kirmizi); }
+.learner-intro-harf.r-turuncu  { color: var(--renk-turuncu); }
+.learner-intro-harf.r-sari     { color: var(--renk-sari); }
+.learner-intro-harf.r-mavi     { color: var(--renk-mavi); }
+.learner-intro-harf.r-acikmavi { color: var(--renk-acikmavi); }
+
+.learner-intro-serit {
+  display: flex;
+  width: clamp(160px, 46vw, 300px);
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  transform-origin: left center;
+  animation: learnerIntroSerit 650ms var(--easing-default) 2150ms both;
+}
+.learner-intro-serit i { flex: 1; }
+.learner-intro-serit i:nth-child(1) { background: var(--renk-kirmizi); }
+.learner-intro-serit i:nth-child(2) { background: var(--renk-turuncu); }
+.learner-intro-serit i:nth-child(3) { background: var(--renk-sari); }
+.learner-intro-serit i:nth-child(4) { background: var(--renk-mavi); }
+.learner-intro-serit i:nth-child(5) { background: var(--renk-acikmavi); }
+@keyframes learnerIntroSerit {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+.learner-intro-alt {
+  margin: 0;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: var(--text-lg);
+  color: var(--color-text-muted);
+  animation: learnerRiseIn 600ms var(--easing-default) 2550ms both;
+}
 
 .learner-gate-close {
   position: absolute;
@@ -545,33 +747,174 @@ body.learner-gate-locked .learner-badge { display: none; }
   .learner-badge-open-sub { display: none; }
 }
 
+/* Profil penceresi (2026-10-24, Arda: "çok basit duruyor, daha canlı
+   olsun"). Üstte logonun beş rengiyle şerit, solda dolu kırmızı
+   avatar, altında seviye + XP çubuğu (fx.js'ten, HUD ile aynı sayı).
+   Site kuralı gereği degrade yok: her yüzey tek renk. Pencere rozetin
+   köşesinden yaylanarak açılır, avatar ve çubuk ardından gelir. */
 .learner-badge-pop {
   position: absolute;
-  top: calc(100% + 10px);
+  top: calc(100% + 12px);
   right: 0;
-  width: 240px;
+  width: 264px;
   background: var(--color-surface);
   border: var(--border-w-thin) solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  padding: 14px;
+  box-shadow: var(--shadow-clay-lg, var(--shadow-lg));
+  padding: 20px 16px 16px;
   z-index: 2001;
-  animation: learnerPopIn var(--t-fast) var(--easing-default);
+  transform-origin: calc(100% - 28px) -8px;
+  animation: learnerBadgePopIn 340ms var(--easing-spring) both;
 }
-.learner-badge-pop-name { font-family: var(--font-heading); font-weight: 800; font-size: var(--text-lg); color: var(--color-text); }
+/* Rozeti işaret eden küçük çıkıntı; şeridin kırmızısıyla birleşir. */
+.learner-badge-pop::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  right: 22px;
+  width: 12px;
+  height: 12px;
+  background: var(--renk-acikmavi);
+  border-radius: 3px 0 0 0;
+  transform: rotate(45deg);
+}
+@keyframes learnerBadgePopIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.9); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.learner-badge-pop-serit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  display: flex;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  overflow: hidden;
+}
+.learner-badge-pop-serit i { flex: 1; }
+.learner-badge-pop-serit i:nth-child(1) { background: var(--renk-kirmizi); }
+.learner-badge-pop-serit i:nth-child(2) { background: var(--renk-turuncu); }
+.learner-badge-pop-serit i:nth-child(3) { background: var(--renk-sari); }
+.learner-badge-pop-serit i:nth-child(4) { background: var(--renk-mavi); }
+.learner-badge-pop-serit i:nth-child(5) { background: var(--renk-acikmavi); }
+
+.learner-badge-pop-kim { display: flex; align-items: center; gap: 14px; }
+.learner-badge-pop-avatar {
+  flex-shrink: 0;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--dolgu-kirmizi);
+  color: #fff;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 24px;
+  box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--renk-sari);
+  animation: learnerBadgeAvatarIn 460ms var(--easing-spring) 90ms both;
+}
+@keyframes learnerBadgeAvatarIn {
+  from { transform: scale(0.4) rotate(-14deg); opacity: 0; }
+  to   { transform: scale(1) rotate(0); opacity: 1; }
+}
+.learner-badge-pop-kimlik { min-width: 0; }
+.learner-badge-pop-name {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: var(--text-lg);
+  line-height: 1.15;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
 .learner-badge-pop-code {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--yumusak-mavi);
   font-family: var(--font-mono);
-  font-size: var(--text-md);
-  color: var(--color-text-muted);
-  margin: 4px 0 12px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--metin-mavi);
   word-break: break-all;
 }
+:root[data-theme="dark"] .learner-badge-pop-code { color: var(--renk-acikmavi); }
+.learner-badge-pop-code:empty { display: none; }
+
+.learner-badge-pop-seviye {
+  margin-top: 16px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--yuzey-sari);
+  border: var(--border-w-thin) solid var(--cizgi-sari);
+}
+.learner-badge-pop-seviye[hidden] { display: none; }
+.learner-badge-pop-seviye-ust {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.learner-badge-pop-sv {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--dolgu-sari);
+  color: var(--koyu-yazi);
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 12px;
+}
+.learner-badge-pop-svad {
+  flex: 1;
+  min-width: 0;
+  font-weight: 800;
+  font-size: var(--text-sm);
+  color: var(--metin-sari);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-theme="dark"] .learner-badge-pop-svad { color: var(--renk-sari); }
+.learner-badge-pop-xp {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+.learner-badge-pop-iz {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.learner-badge-pop-dolgu {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: var(--renk-turuncu);
+  transition: width 700ms var(--easing-default) 160ms;
+}
+
 .learner-badge-pop-switch {
   width: 100%;
+  margin-top: 14px;
   justify-content: center;
+  gap: 8px;
   font-size: var(--text-base);
-  padding: 8px 12px;
+  padding: 9px 12px;
 }
+.learner-badge-pop-switch svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  transition: transform var(--t-mid) var(--easing-spring);
+}
+.learner-badge-pop-switch:hover svg { transform: rotate(180deg); }
 .learner-badge-pop-confirm { display: none; margin-top: 10px; }
 .learner-badge-pop-confirm.show { display: block; }
 .learner-badge-pop-confirm p {
@@ -589,7 +932,14 @@ body.learner-gate-locked .learner-badge { display: none; }
   .learner-gate-card,
   .learner-gate-choice,
   .learner-badge-chip,
+  .learner-gate-card > *,
+  .learner-gate-what-icon,
+  .learner-intro,
+  .learner-intro *,
   .learner-badge-pop,
+  .learner-badge-pop-avatar,
+  .learner-badge-pop-dolgu,
+  .learner-badge-pop-switch svg,
   .learner-code-spin,
   .learner-gate-spin {
     animation: none !important;
@@ -607,5 +957,6 @@ body.learner-gate-locked .learner-badge { display: none; }
   .learner-code-value { font-size: 16px; }
   .learner-badge-meta { display: none; }
   .learner-badge-chip { padding: 4px; }
-  .learner-badge-pop { width: min(260px, calc(100vw - 24px)); right: -8px; }
+  .learner-badge-pop { width: min(264px, calc(100vw - 24px)); right: -8px; }
+  .learner-badge-pop::before { right: 18px; }
 }

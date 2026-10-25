@@ -2,8 +2,8 @@
    profile.js — Öğrenci Profili (window.Profile)
    ============================================================
    Portala girişte yaş + "sana nasıl hitap edeyim" bilgisini alır,
-   localStorage'da saklar. Üç sayfa da (portal, Ders 1.1, Ders 1.2)
-   bu tek modülü paylaşır — AI prompt kartlarındaki "kopyala"
+   localStorage'da saklar. Portal ve bütün ders sayfaları bu tek
+   modülü paylaşır — AI prompt kartlarındaki "kopyala"
    davranışı sabit metin kopyalamak yerine bu profille birleştirilmiş
    kişiselleştirilmiş bir metin üretir, ve prompt listesi öğrencinin
    yaş seviyesine göre yeniden sıralanır (hiçbir prompt gizlenmez,

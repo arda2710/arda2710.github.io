@@ -11,17 +11,13 @@
      kabloyla: 5 jumper. Yerleşim standart breadboard düzeni (2026-10-06): LED'in iki bacağı
      da üst blokta yan yana, direnç kısa bacağın sütunundan raya, kablo uzun bacağın sütununa.
    - Kartta D5'in yanında MI, D6'nın yanında MC yazar (1.2/1.4 ile aynı); D9 ve D10 kendi
-     adlarıyla yazar. */
+     adlarıyla yazar.
+   Kimlik (numara, modül, ad, rozet adı, XP öneki, quiz/rozet anahtarı, sıradaki ders)
+   assets/js/dersler.js'te; bu dosya yalnız dersin içeriğini taşır. */
 window.LESSON_DATA_1_5 = {
-  "xpPrefix": "l15",
-  "quizStorageKey": "quiz_lesson_1_5_passed",
   "ders": {
-    "no": "1.5",
-    "ad": "Kara Şimşek",
-    "rozet": "Beşinci Kıvılcım",
     "rozetAlt": "Deneyap Atölyem - Kara Şimşek dersini başarıyla tamamladın!",
     "kutlamaAlt": "Ders 1.5 tamamlandı — dört LED, gidip gelen ışık!",
-    "sonraki": { "href": "lesson-1-6.html", "label": "Sıradaki derse geç: Ders 1.6", "baslik": "Sıradaki: Ders 1.6 — Trafik Lambası", "metin": "Trafik lambası modülünün kırmızı, sarı ve yeşil ışığı gerçek bir trafik lambası gibi çalışacak." },
     "ledSirasi": [{ "pin": "D5" }, { "pin": "D6" }, { "pin": "D9" }, { "pin": "D10" }],
     "desen": [
       { "yanik": [0], "ms": 300 }, { "yanik": [1], "ms": 300 }, { "yanik": [2], "ms": 300 },
