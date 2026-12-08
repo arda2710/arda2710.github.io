@@ -178,6 +178,17 @@ window.Hareket = (function () {
     }
   }
 
+  /* Kronometre / kadran ibresi (SVG <line class="ks-ibre">) WAAPI ile döner, Motion ile DEĞİL (Ortak kırmızıları 2026-11-05;
+     tests/test-kadran-ibre.mjs): Motion 13 transform anahtarı alan SVG öğesine satır içi transform-box: fill-box yazar ve dönüşü
+     satır içinde bırakır. styles.css'in transform-box: view-box + transform-origin: 50px 50px'i o zaman ibrenin KENDİ kutusuna
+     göre okunur, dönme merkezi viewBox'ta (100,72)'ye kayar: ibre dönüş boyunca kadranın dışına savrulur (2.1 delay(500)/(1000)),
+     7.1'in hız kadranında görünmez. WAAPI satır içi stile dokunmaz (fill yok): CSS'in dönme merkezi geçerli kalır, animasyon
+     bitince HTML'deki son açı (lesson-engine kodSahneHtml) yerinde durur. */
+  function ibreDondur(ibre, bas, son, ms, egri) {
+    if (!ibre || typeof ibre.animate !== 'function') return;
+    ibre.animate([{ transform: 'rotate(' + bas + 'deg)' }, { transform: 'rotate(' + son + 'deg)' }], { duration: ms, easing: egri });
+  }
+
   /* Koda Tıkla kart sahnesi: satırın etkisini oynatır (lesson-engine.js
      kodEtkisi). Son durum HTML'de zaten yazılı (yanık LED, ibrenin yeri,
      yazının tamamı); burası oraya nasıl gelindiğini gösterir. */
@@ -212,7 +223,7 @@ window.Hareket = (function () {
     } else if (e.tip === 'bekle') {
       const ibre = q('.ks-ibre'), sayi = q('.ks-not b');
       const sure = Math.min(Math.max(e.ms, 300), 1600) / 1000;
-      if (ibre) Motion.animate(ibre, { rotate: [0, (e.ms / 1000) * 360] }, { duration: sure, ease: 'linear' });
+      ibreDondur(ibre, 0, (e.ms / 1000) * 360, sure * 1000, 'linear');
       if (sayi) {
         const t0 = performance.now();
         const adim = function (t) {
@@ -223,38 +234,125 @@ window.Hareket = (function () {
         requestAnimationFrame(adim);
       }
     } else if (e.tip === 'baslat') {
-      Motion.animate(qa('.ks-nokta i'), { opacity: [0.2, 1, 0.2], scale: [0.7, 1.2, 0.7] },
-        { duration: 0.6, repeat: 2, delay: Motion.stagger(0.12) });
+      /* Kart ile bilgisayar konuşmaya başlar: kırpımın (Ders 1.1'in IDE'si) DIŞINDA, sitenin baglan diliyle tel boyunca veri
+         akar (IDE birliği 2026-10-26; IDE'nin içine uydurma nokta yok). */
+      Motion.animate(qa('.ks-tel i'), { left: ['0%', '100%'], opacity: [0, 1, 0] },
+        { duration: 0.5, ease: 'easeIn', delay: Motion.stagger(0.09), repeat: 1 });
+    } else if (e.tip === 'seri' && e.parcalar) {
+      /* Değişkenli satır (6.1+): Seri Port Ekranı'nın satırındaki parçalar sırayla belirir ("sayı" yer tutucusu dahil;
+         değeri uydurulmaz), nottaki değişken adı çip olarak pıt diye gelir. */
+      const parca = qa('.ks-kirpim [id$="-satirlar"] > div:last-child > span');
+      if (parca.length) Motion.animate(parca, { opacity: [0, 1], scale: [0.7, 1.12, 1] },
+        { duration: 0.42, ease: 'easeOut', delay: Motion.stagger(0.18) })
+        .finished.then(function () { temizle(parca); }, function () {});
+      const cip = qa('.ks-not .ks-cip');
+      if (cip.length) Motion.animate(cip, { scale: [0.4, 1.2, 1], opacity: [0, 1] }, { duration: 0.45, delay: 0.2 + 0.18 * parca.length, ease: 'easeOut' })
+        .finished.then(function () { temizle(cip); }, function () {});
+    } else if (e.tip === 'arac') {
+      // Hazır araca ad verilir: ad etiketi isim kalıbıyla kayar, aracın resmi belirir.
+      const et = q('.ks-etiket'), resim = q('.ks-arac-resim');
+      if (et) Motion.animate(et, { x: [-26, 0], rotate: [-8, 0], opacity: [0, 1] }, YAY_VAGON);
+      if (resim) Motion.animate(resim, { scale: [0.6, 1.12, 1], opacity: [0, 1] }, { duration: 0.5, delay: 0.25, ease: 'easeOut' })
+        .finished.then(function () { temizle([resim]); }, function () {});
+    } else if (e.tip === 'baglan') {
+      // Kart ile modül arasında veri akar, sonra adres rozeti belirir.
+      const nok = qa('.ks-tel i'), adres = q('.ks-adres');
+      Motion.animate(nok, { left: ['0%', '100%'], opacity: [0, 1, 0] },
+        { duration: 0.5, ease: 'easeIn', delay: Motion.stagger(0.09), repeat: 1 });
+      if (adres) Motion.animate(adres, { scale: [0.4, 1.2, 1], opacity: [0, 1] }, { duration: 0.45, delay: 0.55, ease: 'easeOut' })
+        .finished.then(function () { temizle([adres]); }, function () {});
+    } else if (e.tip === 'analogOku') {
+      // Okunan sayı burada bilinmez: "?" titrer (Merak'taki havada asılı pin kalıbı), kol yerinde durur.
+      const d = q('.ks-deger');
+      if (d) Motion.animate(d, { rotate: [0, -10, 9, -7, 5, 0], x: [0, -2, 2, -1, 1, 0] }, { duration: 0.6, repeat: 2, ease: 'easeInOut' })
+        .finished.then(function () { temizle([d]); }, function () {});
     } else if (e.tip === 'seri') {
-      const satir = q('.ks-satir');
-      if (satir) {
-        const metin = e.metin;
-        satir.textContent = '';
-        satir.classList.add('is-yaziyor');
-        let k = 0;
-        const zaman = setInterval(function () {
-          k++;
-          satir.textContent = metin.slice(0, k);
-          if (k >= metin.length || !satir.isConnected) {
-            clearInterval(zaman);
-            satir.textContent = metin;
-            satir.classList.remove('is-yaziyor');
-          }
-        }, 70);
+      /* Seri Port Ekranı'na satır gerçekteki gibi BÜTÜN gelir (daktilo yok; IDE birliği): kısa bir belirme. Satır yoksa
+         (IDE çerçevesiz bozuk-harf karesi) yazı çipi belirir. */
+      const satir = q('.ks-kirpim [id$="-satirlar"] > div:last-child') || q(':scope > .ks-cip');
+      if (satir) Motion.animate(satir, { opacity: [0, 1] }, { duration: 0.3, delay: 0.15, ease: 'easeOut' })
+        .finished.then(function () { temizle([satir]); }, function () {});
+    } else if (e.tip === 'pwm') {
+      /* 6.2+: LED'e parlaklık. Sayıda çubuk 0'dan değerine dolar, ışık katmanı onunla açılır (son durum HTML'deki --parlak;
+         burada yalnız oraya geliş). Değişkende değer bilinmez: "?" titrer, çubuk boş kalır. */
+      const cubuk = q('.ks-cubuk i'), isik = q('.ks-led-isik'), d = q('.ks-deger');
+      if (typeof e.deger === 'number') {
+        const p = Math.max(0, Math.min(255, e.deger)) / 255;
+        if (cubuk) Motion.animate(cubuk, { width: ['0%', (p * 100) + '%'] }, { duration: 0.6, ease: 'easeOut' })
+          .finished.then(function () { cubuk.style.width = ''; }, function () {});
+        if (isik) Motion.animate(isik, { opacity: [0, p] }, { duration: 0.6, ease: 'easeOut' })
+          .finished.then(function () { isik.style.opacity = ''; }, function () {});
+      } else if (d) {
+        Motion.animate(d, { rotate: [0, -10, 9, -7, 5, 0], x: [0, -2, 2, -1, 1, 0] }, { duration: 0.6, repeat: 2, ease: 'easeInOut' })
+          .finished.then(function () { temizle([d]); }, function () {});
       }
+    } else if (e.tip === 'esle') {
+      /* map'in kendisi: işaret iki cetvelde AYNI oranda kayar (baştan uca, sonra son yerine, --konum); kolu değil aralığı gösterir. */
+      const isaret = qa('.ks-esle-isaret'), kap = q('.ks-cetveller');
+      const son = (kap ? parseFloat(getComputedStyle(kap).getPropertyValue('--konum')) || 0 : 0) * 100;
+      if (isaret.length) Motion.animate(isaret, { left: ['0%', '100%', son + '%'] }, { duration: 1.4, ease: 'easeInOut' })
+        .finished.then(function () { isaret.forEach(function (b) { b.style.left = ''; }); }, function () {});
+    } else if (e.tip === 'esik') {
+      /* Eşik işareti belirir, koşulun doğru olduğu yan eşikten dışa doğru açılır. */
+      const yan = q('.ks-dogru-yan'), isaret = q('.ks-esik-isaret');
+      if (isaret) Motion.animate(isaret, { scale: [0.4, 1.2, 1], opacity: [0, 1] }, { duration: 0.45, ease: 'easeOut' })
+        .finished.then(function () { temizle([isaret]); }, function () {});
+      if (yan) Motion.animate(yan, { scaleX: [0, 1] }, { duration: 0.55, delay: 0.25, ease: 'easeOut' })
+        .finished.then(function () { temizle([yan]); }, function () {});
     } else if (e.tip === 'oku') {
       const b = q('.ks-buton');
       if (b) Motion.animate(b, { y: [0, 5, 0], scale: [1, 0.93, 1] }, { duration: 0.45, repeat: 1, ease: 'easeInOut' })
         .finished.then(function () { b.style.transform = ''; }, function () {});
+    } else if (e.tip === 'dur') {
+      /* Robot dersleri: "while (1)". İbre üç tur döner ve DURUR (sonsuz animasyon yok: dikkat değişim anına; Kurallar), ∞ bir kez
+         büyüyüp oturur. */
+      const ibre = q('.ks-ibre'), sonsuz = q('.ks-sonsuz');
+      ibreDondur(ibre, 0, 1080, 1600, 'ease-in-out');
+      if (sonsuz) Motion.animate(sonsuz, { scale: [0.4, 1.25, 1], opacity: [0, 1] }, { duration: 0.5, delay: 1.2, ease: 'easeOut' })
+        .finished.then(function () { temizle([sonsuz]); }, function () {});
+    } else if (e.tip === 'motor') {
+      /* Motor komutu: çipler sırayla belirir; sayısal hız 0'dan değerine sayar (bekle'nin sayacı kalıbı). Son yazı HTML'deki. */
+      const cipler = qa('.ks-cip');
+      if (cipler.length) Motion.animate(cipler, { scale: [0.5, 1.12, 1], opacity: [0, 1] }, { duration: 0.4, ease: 'easeOut', delay: Motion.stagger(0.15) })
+        .finished.then(function () { temizle(cipler); }, function () {});
+      const hizCip = cipler[1], son = hizCip ? hizCip.textContent : '';
+      if (hizCip && typeof e.hiz === 'number' && e.hiz > 0) {
+        const t0 = performance.now(), sure = 600;
+        const adim = function (t) {
+          const k = Math.min(1, (t - t0) / sure);
+          hizCip.textContent = k < 1 ? '%' + Math.round(e.hiz * k) : son;
+          if (k < 1 && hizCip.isConnected) requestAnimationFrame(adim);
+        };
+        requestAnimationFrame(adim);
+      }
+    } else if (e.tip === 'hiz') {
+      /* Kadran: ibre 0'dan değerine (0,8 sn; açı lesson-engine'in kadranAci'sı, sayı yazılmaz), sınır çizgisi bir kez parlar.
+         Sınır çizgisinin açısı HTML'deki satır içi rotate'te: parlama da WAAPI (yalnız opaklık; eskiden temizle([sinir]) o
+         rotate'i siliyordu, çizgi %50'de kalıyordu). */
+      const ibre = q('.ks-ibre'), sinir = q('.ks-sinir'), LE = window.LessonEngine;
+      if (ibre && typeof e.deger === 'number' && LE && typeof LE.kadranAci === 'function') {
+        ibreDondur(ibre, LE.kadranAci(0), LE.kadranAci(e.deger), 800, 'ease-out');
+      }
+      if (sinir && typeof sinir.animate === 'function') {
+        sinir.animate([{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }], { duration: 600, delay: 800, easing: 'ease-in-out' });
+      }
+    } else if (e.tip === 'hataKontrol') {
+      // Sürücünün cevabı burada bilinmez: "?" titrer (analogOku kalıbı).
+      const d = q('.ks-deger');
+      if (d) Motion.animate(d, { rotate: [0, -10, 9, -7, 5, 0], x: [0, -2, 2, -1, 1, 0] }, { duration: 0.6, repeat: 2, ease: 'easeInOut' })
+        .finished.then(function () { temizle([d]); }, function () {});
     }
   }
 
   /* Hata kartı (Blender yakın çekimi): yanlışta sorunlu noktada kırmızı
      halka atar ve resim hafifçe titrer; doğruya geçişte resimler çapraz
      erir (CSS), halka yeşile döner ve doğru yere kayar (CSS left/top
-     geçişi), LED'in yandığı an küçük bir parlama. Seri hız kartında:
-     bozuk işaretler akar, doğruya geçişte hız 9600'den 115200'e sayar ve
-     temiz yazı daktiloyla gelir. */
+     geçişi), LED'in yandığı an küçük bir parlama. Seri hız kartında
+     (IDE birliği 2026-10-26: resim Ders 1.1'in IDE'sinin kendisi, gerçek IDE'de
+     olmayan ara hâl YOK): yanlışta bozuk satırlar Ders 2.1'in Seri Port Ekranı
+     sahnesindeki gibi BÜTÜN satır olarak satır satır düşer; doğruda hız TEK
+     ADIMDA değişir (hataGoster yazdı; burada hız kutusuna kısa vurgu), ardından
+     doğru satırlar bütün hâlde sırayla gelir. Daktilo ve ara sayı yok. */
   function hataGecis(resim, yanlis) {
     if (!aktif || !resim) return;
     const halka = resim.querySelector('.hata-halka');
@@ -266,37 +364,26 @@ window.Hareket = (function () {
       else Motion.animate(resim, { filter: ['brightness(1)', 'brightness(1.18)', 'brightness(1)'] }, { duration: 0.7, delay: 0.25 })
         .finished.then(function () { resim.style.filter = ''; }, function () {});
     }
-    const yazi = resim.querySelector('.hs-yazi'), hiz = resim.querySelector('.hs-hiz-deger');
-    if (yazi && hiz) {
-      clearInterval(resim._seri);
-      if (yanlis) {
-        const cop = 'ÿ⸮x¿Ð▒þ§¤ø';
-        let n = 0;
-        yazi.textContent = '';
-        resim._seri = setInterval(function () {
-          if (!resim.isConnected || !resim.classList.contains('is-yanlis')) { clearInterval(resim._seri); return; }
-          yazi.textContent = (yazi.textContent + cop[Math.floor(Math.random() * cop.length)]).slice(-22);
-          if (++n % 11 === 0) yazi.textContent += '\n';
-        }, 70);
-      } else {
-        const t0 = performance.now();
-        const say = function (t) {
-          const k = Math.min(1, (t - t0) / 700);
-          hiz.textContent = Math.round(9600 + (115200 - 9600) * k * k);
-          if (k < 1) requestAnimationFrame(say);
-        };
-        requestAnimationFrame(say);
-        const metin = 'KIRMIZI\nYESIL';
-        let i = 0;
-        yazi.textContent = '';
-        setTimeout(function () {
-          resim._seri = setInterval(function () {
-            i++;
-            yazi.textContent = metin.slice(0, i);
-            if (i >= metin.length || !resim.isConnected) { clearInterval(resim._seri); yazi.innerHTML = 'KIRMIZI<br>YESIL'; }
-          }, 75);
-        }, 700);
+    const satirlar = resim.querySelector('.ks-kirpim [id$="-satirlar"]'), hizKutu = resim.querySelector('.ks-kirpim [id$="-hiz"]');
+    // I2C mesajı kartı (robot dersleri): hız hiç değişmez, vurgulanmaz; satırlar seri kartı gibi BÜTÜN gelir (IDE birliği B7).
+    const mesaj = !!resim.querySelector('.hata-seri[data-tur="mesaj"]');
+    if (satirlar) {
+      clearTimeout(resim._seri);
+      /* hataGoster son hâli yazdı (yanlışta bozuk satırlar + "9600 baud", doğruda dersin satırları + "115200 baud"):
+         satırlar boşaltılıp aynı sırayla bütün hâlde yeniden düşer; sonda gövde hataGoster'ın yazdığının aynısıdır. */
+      const liste = Array.from(satirlar.children).map(function (d) { return d.outerHTML; });
+      const yon = yanlis;
+      satirlar.innerHTML = '';
+      let i = 0;
+      const dus = function () {
+        if (!resim.isConnected || resim.classList.contains('is-yanlis') !== yon) return;
+        if (i < liste.length) { satirlar.insertAdjacentHTML('beforeend', liste[i++]); resim._seri = setTimeout(dus, 320); }
+      };
+      if (!yanlis && hizKutu && !mesaj) {
+        Motion.animate(hizKutu, { scale: [1, 1.08, 1], opacity: [0.55, 1] }, { duration: 0.35, ease: 'easeOut' })
+          .finished.then(function () { temizle([hizKutu]); }, function () {});
       }
+      resim._seri = setTimeout(dus, yanlis ? 150 : 300);
     }
     const etiket = resim.parentElement && resim.parentElement.querySelector('.hata-etiket');
     if (etiket) Motion.animate(etiket, { scale: [0.6, 1.15, 1] }, { duration: 0.4, ease: 'easeOut' })
@@ -432,16 +519,21 @@ window.Hareket = (function () {
      üstünde hizalanır, bir an durur, bastırılır (hafif basılma), delikte
      "tık". Gerçek tezgahta çocuğun elinin yaptığı hareketin aynısı:
      hizala → bastır. transform-origin CSS'te (.wd-drop: fill-box, alt orta). */
-  function tak(parca, delikler) {
+  /* secenek (isteğe bağlı; Ders 6.1+ kumanda kolu, wiring-diagram.js kolTakSecenek): gecikme ms boyunca parça
+     görünmez bekler (kadraj kayarken), dusus düşüş boyu (42'den küçükse ara noktalar ve dönüş orantılı küçülür). */
+  function tak(parca, delikler, secenek) {
     if (!animeAcik || !parca) return null;
     birak(parca);
     const svg = parca.ownerSVGElement;
+    const g = (secenek && secenek.gecikme) || 0, d = (secenek && secenek.dusus) || 42, k = d / 42;
+    if (g > 0) parca.style.opacity = '0';
     const tl = anime.createTimeline({
       onComplete: function () { parca.style.transform = ''; parca.style.opacity = ''; },
     });
-    tl.add(parca, { opacity: [0, 1], translateY: [-42, -11], rotate: [-5, 0], duration: 420, ease: 'outCubic' })
-      .add(parca, { translateY: [-11, -9], duration: 150, ease: 'inOutSine' })
-      .add(parca, { translateY: [-9, 0], scaleY: [1, 0.95], duration: 130, ease: 'inQuad' })
+    if (g > 0) tl.add(parca, { opacity: [0, 0], translateY: [-d, -d], rotate: [-5 * k, -5 * k], duration: g });
+    tl.add(parca, { opacity: [0, 1], translateY: [-d, -11 * k], rotate: [-5 * k, 0], duration: 420, ease: 'outCubic' })
+      .add(parca, { translateY: [-11 * k, -9 * k], duration: 150, ease: 'inOutSine' })
+      .add(parca, { translateY: [-9 * k, 0], scaleY: [1, 0.95], duration: 130, ease: 'inQuad' })
       .call(function () {
         (delikler || []).forEach(function (d, i) { tik(svg, d[0], d[1], i * 40); });
       })
@@ -462,6 +554,26 @@ window.Hareket = (function () {
     parca.style.transform = '';
     parca.style.opacity = '';
     parca.querySelectorAll('.hk-kalem').forEach(function (k) { anime.remove(k); k.remove(); });
+  }
+
+  /* Kamera: sahnenin viewBox'ı bir kadrajdan ötekine kayar (Ders 6.1+ kumanda kolu: kol masaya gelirken kolsuz
+     kadrajdan kolun kadrajına, wiring-diagram.js kamera()). Yarıda kalan kayma durdurulur, yenisi o anki
+     kadrajdan başlar; bitince hedef birebir yazılır ve bitince() çağrılır. Kapalıyken null: çağıran viewBox'ı
+     anında yazar. (Kol paneli tasarım T3'ün kadraj()'ı; bitince eklendi.) */
+  function kadraj(svg, hedef, sureMs, bitince) {
+    if (!animeAcik || !svg) return null;
+    if (svg._hkKadraj) { svg._hkKadraj.pause(); svg._hkKadraj = null; }
+    const v = svg.getAttribute('viewBox').split(/[\s,]+/).map(Number);
+    const o = { x: v[0], y: v[1], w: v[2], h: v[3] };
+    const yaz = function () { svg.setAttribute('viewBox', [o.x, o.y, o.w, o.h].map(function (n) { return +n.toFixed(2); }).join(' ')); };
+    svg._hkKadraj = anime.animate(o, {
+      x: hedef[0], y: hedef[1], w: hedef[2], h: hedef[3],
+      duration: sureMs || 620,
+      ease: WD_EASE,
+      onUpdate: yaz,
+      onComplete: function () { svg.setAttribute('viewBox', hedef.join(' ')); svg._hkKadraj = null; if (bitince) bitince(); },
+    });
+    return svg._hkKadraj;
   }
 
   /* ---- Kartı breadboard'a takma (2026-10-19; Arda: "kartı breadboard'a takma animasyonu, motion design") ----
@@ -824,6 +936,7 @@ window.Hareket = (function () {
     kalemUcu: kalemUcu,
     tak: tak,
     birak: birak,
+    kadraj: kadraj,
     KART_TAK: KART_TAK,
     kartPoz: kartPoz,
     kartTak: kartTak,

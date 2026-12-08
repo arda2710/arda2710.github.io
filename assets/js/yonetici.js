@@ -15,6 +15,48 @@
        silemesin). Şifreyle açılan yönetici oturumu 30 dakika ve SEKMEYE ait
        (sessionStorage 'yonetici_oturum_v1'); learner.js öğrenci oturumu
        bitince, "Ben başkasıyım"da ve yeni girişte siler.
+       2026-10-25 Arda: "panel kapanınca kilitlensin". Panel kapandığı an
+       (×, Esc, dışına tıklama, giriş kapısı, başka ekrana geçiş, sayfadan
+       ayrılma, yenileme) oturum silinir, yeniden açınca şifre sorulur; sayfa
+       açılışında da koşulsuz silinir (panel açılışta hep kapalı). Açık
+       panelde 30 dk sınırı aynen. Başka ekrana geçiş (2026-10-26): sayfa
+       gizlenince (sekme ya da uygulama değişimi, pencereyi küçültme, ekran
+       kilidi) panel kapanır ve kilitlenir.
+       2026-10-29 Arda (seçenek 1, SERT): "panelde 30 dk hiçbir işlem
+       yapılmazsa kilitlenir, çalışırken HİÇ kilitlenmez". Sunucu başarılı her
+       işlemde yeni yb verir; panelde etkileşimden sonra gelen cevabın yb'si
+       benimsenir, yerel bitiş o an + 30 dk. Panelin yerel etkileşimi
+       (dokunma/tıklama, tuş, yazma, tekerlek) de işlem sayılır ve sunucuya
+       iş gitmiyorsa en çok dakikada bir "tazele" ile taşınır (ana oturumun
+       çıkarımı). Kendiliğinden giden istek (silinecek hesabın süresi dolunca
+       tazelenen liste) bitişi uzatmaz (P1 çıkarımı). Kapanış, Kilitle,
+       sayfadan çıkma ve başka ekrana geçiş AYNEN kilitler.
+       2026-10-25 Arda: "silinen kullanıcı adı hemen silinmesin, mesela 30 dk
+       dursun, hemen sil butonu olsun, ona basınca gitsin direkt" (göç 0007).
+       "Sil" hesabı 30 dk bekletir; liste görünümünün başında "Silinecek
+       hesaplar" kutusu (boşsa yok): kalan süre, "Geri al", "Hemen sil"
+       (onaysız). Bekleyen hesabın kartında aynısı, öbür işlemler kapalı.
+       "Geri al" ana oturumun çıkarımı (Arda istemezse kalkar: kutu ve
+       karttaki düğme, geriAl / kutuIslem'deki dal, ISLEM_AD['geri-al'],
+       bekleyen kartın açıklama metni).
+       2026-10-26 Arda: "birde sadece ardaozirmak hesabına özel yönetici yap
+       yani istediğim hesaba girdiğimde yönetici yap butonu olsun" + seçimi
+       "Tam yetki" (göç 0008). SAHİBİN oturumunda (panel girişinin cevabındaki
+       yonetici.sahip; kullanıcı adına bakılmaz, sunucu her istekte yine
+       denetler) hesap kartında geniş "Yönetici yap" (sıradan hesapta;
+       donmuş / bekleyende görünür ama kapalı, nedeni üstünde) ya da
+       "Yöneticilikten al" (yönetici yapılmış hesapta). Onay panelin satır
+       içi alanı (açıklama + Vazgeç + işlem). Sahip olmayan yönetici bu
+       düğmeleri hiç görmez. Sahibin etiketi "Sahip". "Yöneticilikten al"
+       ana oturumun çıkarımı. Arda istemezse burada kalkar: ac-yonetici-al
+       düğmesi, tıklamadaki ac-yonetici-al ve yonetici-al dalları, alanAc'taki
+       dal, yetkiDegistir'in alma dalı, ISLEM_AD['yonetici-al'], MESAJ ve
+       KARTI_TAZELEYEN'deki 'yonetici-degil', korumalı kartın "önce
+       yöneticilikten al" cümlesi. Sunucu, göç, duman ve testlerin TAM
+       listesi: supabase/README.md "Yöneticilikten al'ı kaldırma".
+       Başlık düğmesi: learner-sync hesabın
+       güncel bayrağını verir, learner.js oturuma yazar, bayrakTazele() düğmeyi
+       sayfa yenilenmeden ekler ya da kaldırır (yeniden giriş gerekmez).
      Site: "Tüm kilitler açık" + "Derse git" (şifresiz, cihaz tercihi).
 
    GÜVEN
@@ -45,6 +87,12 @@
   var OTURUM = 'yonetici_oturum_v1';
   var UC = 'learner-admin';
   var OTUZ_DK = 30 * 60 * 1000;
+  /* 2026-10-29 (30 dk işlem yapılmazsa kilit): yerel etkileşim sunucuya en çok dakikada bir taşınır (TAZELE_ARALIK);
+     ilk taşınmamış etkileşimden en erken 1,5 sn sonra (TAZELE_GECIKME: aynı basışın kendi isteği önce yola çıksın, onun
+     cevabı zaten yeniler; kapatan / kilitleyen basışta zamanlayıcı oturumSil'le silinir; sonraki etkileşimler gönderimi
+     ileri itmez); düşen denemenin tek yeniden denemesi yerel bitişten en geç TAZELE_PAY önce (soğuk başlangıçta sunucu
+     ~14 sn sürebiliyor). */
+  var TAZELE_ARALIK = 60 * 1000, TAZELE_GECIKME = 1500, TAZELE_PAY = 15 * 1000;
   var OZELLIK = [
     ['kilit', 'Tüm kilitler açık', 'Ders sekmeleri ve adım kapıları açık; istediğin adıma atla.']
   ];
@@ -165,17 +213,28 @@
   }
 
   // ---------- yönetici oturumu (sekmeye ait) ----------
-  /* { yb, bitis (ms), username }. Kullanıcı adı oturumdakiyle aynı değilse ya
+  /* { yb, bitis (ms), username, sahip, yenilenir }. sahip (göç 0008): panel girişinin
+     cevabından; yalnız "Yönetici yap / Yöneticilikten al" düğmelerini gösterir,
+     yetki DEĞİL (learner-admin her istekte satırın sahip bayrağına bakar).
+     Kullanıcı adı oturumdakiyle aynı değilse ya
      da süresi geçtiyse yok sayılır ve silinir. sessionStorage okunamıyorsa
      (engelli depo) yalnız bellekte durur: sayfa yenilenince biter.
      bitis YEREL saatle tutulur (2026-10-24 inceleme bulgusu): sunucunun mutlak
      bitis'i cihaz saatiyle karşılaştırılınca, saati 30 dakikadan fazla ileri
      olan cihazda panel hiç açılmıyordu (doğru şifreden hemen sonra "Süre
-     doldu"). Şifreyle açılış = alındığı an + 30 dk (yb yenilenmez, ömrü sabit);
-     kendi şifresi/oturumları değişince gelen yeni yb'nin ömrü eskisininki
-     (sunucu korur), yerel bitiş de korunur. Süreyi sunucu bilir: yerel bitiş
-     biraz geç kalırsa sunucu 401 yonetici-oturumu-bitti der, kapı yine açılır. */
+     doldu"). Şifreyle açılış = alındığı an + 30 dk. 2026-10-24: yb yenilenmezdi,
+     kendi şifresi/oturumları değişince yerel bitiş korunurdu. 2026-10-29 (Arda,
+     seçenek 1): yenilenir (girişin cevabı) sunucu her başarılı işlemde yeni yb
+     verir demek; panelde etkileşimden sonra gelen cevabın yb'si yazılır, yerel
+     bitiş o an + 30 dk (ybYaz). Eski sunucuda yenilenir yok: bitiş girişten 30 dk.
+     Süreyi sunucu bilir: yerel bitiş biraz geç kalırsa sunucu 401
+     yonetici-oturumu-bitti der, kapı yine açılır. */
   var bellek = null, depoYok = false;
+  /* Oturum dönemi (2026-10-29). Oturum her silinince ve kendi sürümü artınca bir artar. Yola çıktığı dönem geçmiş bir
+     cevabın yb'si YAZILMAZ: kapanan ya da kilitlenen panel geç gelen bir cevapla dirilmez, eski sürümün yb'si yenisinin
+     üstüne yazılmaz. yolda: bu oturumun yoldaki yönetici istekleri (tazele onlar sürerken gitmez); oturumSil yenisini
+     koyar, takılan eski bir istek yeni oturumun sayacını tutmasın. */
+  var oturumNo = 0, yolda = { sayi: 0 };
   function oturumOku() {
     var o = null, ham = null;
     if (!depoYok) {
@@ -188,15 +247,24 @@
     if (!ben || o.username !== ben || o.bitis <= Date.now()) { oturumSil(); return null; }
     return o;
   }
-  function oturumYaz(yb, bitis) {
-    var o = { yb: yb, bitis: bitis, username: benimAdim() };
+  function oturumYaz(yb, bitis, sahipMi, yenilenir) {
+    var o = { yb: yb, bitis: bitis, username: benimAdim(), sahip: sahipMi === true, yenilenir: yenilenir === true };
     bellek = o;
     if (!depoYok) { try { sessionStorage.setItem(OTURUM, JSON.stringify(o)); } catch (e) { depoYok = true; } }
   }
   function oturumSil() {
     bellek = null;
+    oturumNo++;                                            // 2026-10-29: yoldaki cevaplar artık yazılmaz (dönem)
+    yolda = { sayi: 0 };
+    clearTimeout(tazeleZaman); tazeleZaman = null;         // kapanış / Kilitle / süre: bekleyen tazele gitmez
+    sonDeneme = 0; tekrarHakki = false; tazeleKapali = false;
     try { sessionStorage.removeItem(OTURUM); } catch (e) { /* engelli depo */ }
   }
+  /* Açık panel sahibin mi (göç 0008)? Yalnız düğmeleri gösterir. */
+  function sahipOturumu() { var o = oturumOku(); return !!(o && o.sahip === true); }
+  /* Sunucu "yalnız sahip" dedi: oturumdaki bilgi eskimiş (sahiplik elle devredilmiş ya da devtools'la yazılmış);
+     düşer, kart düğmesiz yeniden çizilir. */
+  function sahiplikDussun() { var o = oturumOku(); if (o && o.sahip) oturumYaz(o.yb, o.bitis, false, o.yenilenir); }
 
   // ---------- sunucu ----------
   var MESAJ = {
@@ -210,6 +278,13 @@
     'bulunamadi': 'Bu kullanıcı adıyla hesap yok.',
     'korumali': 'Yönetici hesabı korumalı.',
     'onay-uyusmuyor': 'Yazdığın kullanıcı adı tutmuyor.',
+    'silme-bekliyor': 'Bu hesap silinmeyi bekliyor.',
+    'silme-beklemiyor': 'Bu hesap silinmeyi beklemiyor.',
+    // Göç 0008: yönetici yap / al.
+    'yalniz-sahip': 'Bu işlemi yalnız sahip yapabilir.',
+    'zaten-yonetici': 'Bu hesap zaten yönetici.',
+    'yonetici-degil': 'Bu hesap yönetici değil.',
+    'donmus': 'Donmuş hesap yönetici yapılamaz.',
     'sifre-gecersiz': 'Şifre en az 4 karakter olmalı.',
     'islem-basarisiz': 'İşlem yapılamadı. Tekrar dene.',
     'gecersiz-islem': 'Sunucu bu işlemi tanımadı. Sunucu güncel olmayabilir.',
@@ -221,6 +296,10 @@
   /* Kendi öğrenci oturumu geçersizse (giris işleminde) panel kapanır ve oturum
      nedeniyle biter: giriş ekranı bunu söyler (learner.js expire). */
   var OTURUMU_BITIREN = { 'belirtec-gecersiz': 1, 'hesap-yok': 1, 'hesap-donduruldu': 1 };
+  /* Kartta işlem reddedildi çünkü hesabın durumu o arada değişti (başka sekmeden silmeye alındı / geri alındı: göç 0007;
+     yönetici yapıldı / alındı ya da dondu: göç 0008) ya da sahip bilgisi eskidi: kart sunucudan yeniden okunur, sebep
+     kırmızı kalır. */
+  var KARTI_TAZELEYEN = { 'silme-bekliyor': 1, 'silme-beklemiyor': 1, 'zaten-yonetici': 1, 'yonetici-degil': 1, 'donmus': 1, 'yalniz-sahip': 1 };
   var SABIR = 'Sunucu uyanıyor, birkaç saniye sürebilir…';
 
   function hataCoz(err) {
@@ -264,21 +343,50 @@
       return hataCoz(err).then(function (h) { throw h; });
     });
   }
-  /* Yönetici işlemi: belirteç oturumdan. Oturum yoksa sunucuya gitmeden "bitti". */
+  /* Yönetici işlemi: belirteç oturumdan. Oturum yoksa sunucuya gitmeden "bitti". Cevaptaki yeni yb tek yerde yazılır
+     (ybYaz). İstek yoldayken tazele gitmez (yolda); bitince bekleyen yerel etkileşim varsa tazele planlanır. */
   function yonCagir(islem, govde) {
     var o = oturumOku();
     if (!o) return Promise.reject({ kod: 'yonetici-oturumu-bitti' });
-    return cagir(islem, birlestir(govde || {}, { yb: o.yb }));
+    var no = oturumNo, y = yolda;
+    y.sayi++;
+    return cagir(islem, birlestir(govde || {}, { yb: o.yb })).then(function (res) {
+      y.sayi--;
+      ybYaz(res, no);
+      tazelePlanla();
+      return res;
+    }, function (h) {
+      y.sayi--;
+      // 401: oturum bitti, çağıran kapıyı açar; boşuna tazele planlanmaz.
+      if (!h || h.kod !== 'yonetici-oturumu-bitti') tazelePlanla();
+      throw h;
+    });
   }
-  /* Kendi hesabında şifre / oturum işlemi: sunucu bu cihaza yeni öğrenci
-     belirteci ve yeni yb verir (eskiler geçersiz). Öğrenci belirteci panel
-     kapansa da yazılır. yb yalnız bu sekmenin yönetici oturumu hâlâ açıksa
-     (arada Kilitle'ye basılmadıysa) ve yerel bitişi korunarak yazılır. */
-  function yeniBelirtecler(res) {
+  /* Cevaptaki yeni yb (2026-10-29, Arda seçenek 1). Yola çıktığı dönem bittiyse yazılmaz (oturumNo). Yerel bitiş YALNIZ
+     sunucu "yenilenir" dediyse ve son yenilemeden beri panelde kullanıcı etkileşimi olduysa uzar (P1 çıkarımı Ç1):
+     kendiliğinden giden istek (silinecek hesabın süresi dolunca tazelenen liste / kart, sureDoldu) başında kimse yokken
+     paneli açık tutmasın; o zaman yb de benimsenmez, eskisi kendi süresinde geçerli. Eski sunucuda bitiş hiç uzamaz
+     (bugünkü gibi girişten 30 dk). Kendi şifresi / oturumları (cevapta yeni öğrenci belirteci): sürüm arttı, yb her
+     durumda yazılır ve dönem ilerler; öncesinde yola çıkmış isteklerin yb'si eski sürümle, yazılmaz. Son yenileme =
+     bitis - 30 dk (ayrı değişken yok). */
+  function ybYaz(res, no) {
+    if (no !== oturumNo || !res || typeof res.yb !== 'string' || !res.yb) return;
     var o = oturumOku();
+    if (!o) return;
+    var surum = typeof res.token === 'string' && !!res.token;
+    var uzat = o.yenilenir === true && sonEtkinlik > o.bitis - OTUZ_DK;
+    if (!uzat && !surum) return;
+    oturumYaz(res.yb, uzat ? Date.now() + OTUZ_DK : o.bitis, o.sahip, o.yenilenir);
+    if (uzat) tekrarHakki = false;   // yenilendi: düşen eski denemenin tekrar hakkı kalmaz
+    if (surum) oturumNo++;
+    zamanlayici();
+    sureTazele();
+  }
+  /* Kendi hesabında şifre / oturum işlemi: sunucu bu cihaza yeni öğrenci belirteci verir (eskisi geçersiz); panel
+     kapansa da yazılır. Yeni yb'yi yonCagir yazar (ybYaz: dönem ve etkileşim kuralıyla). */
+  function yeniBelirtecler(res) {
     if (res && typeof res.token === 'string' && res.token && window.Learner &&
         typeof window.Learner.belirteciGuncelle === 'function') window.Learner.belirteciGuncelle(res.token);
-    if (o && res && typeof res.yb === 'string' && res.yb) { oturumYaz(res.yb, o.bitis); zamanlayici(); }
   }
 
   // ---------- başlık düğmesi ----------
@@ -291,12 +399,47 @@
     b.addEventListener('click', function (e) { e.stopPropagation(); ac(); });
     return b;
   }
+  /* Sunucunun yönetici bayrağı değişti (göç 0008: learner-sync cevabı → learner.js): başlık düğmesi sayfa yenilenmeden
+     gelir ya da gider. Yeri fx.js'inkiyle aynı (tema düğmesinin solu); başlık henüz kurulmadıysa fx.js kurarken bayrağı
+     oturumdan zaten okur. Bayrak gidince açık panel de kapanır (kapanınca kilitlenir). Yetki değil: sunucu denetler. */
+  function bayrakTazele() {
+    var mevcut = document.getElementById('yoneticiBtn');
+    if (hesap()) {
+      if (mevcut) return;
+      var ses = document.getElementById('fxSoundBtn'), hud = ses && ses.parentNode;
+      if (!hud) return;
+      hud.insertBefore(dugme(), hud.querySelector('#temaBtn') || ses);
+    } else {
+      /* Odak düğmedeyse ya da panel açıksa odak düğmenin sağındaki komşusuna (tema düğmesi) geçer (2026-10-26 F, C-arayuz
+         bulgusu): kapat() odağı paneli açan düğmeye veriyor, o da silindiği için odak BODY'ye düşüyordu. Odak gizlenen
+         panelin içinde kalmış görünebilir (tarayıcı onu sonra düşürür): o da boşta sayılır. */
+      var odakVardi = !!mevcut && (document.activeElement === mevcut || (!!kok && !kok.hidden));
+      var komsu = mevcut ? mevcut.nextElementSibling : null;
+      if (mevcut && mevcut.parentNode) mevcut.parentNode.removeChild(mevcut);
+      kapat();
+      var a = document.activeElement;
+      if (odakVardi && komsu && komsu.isConnected && (!a || a === document.body || (!!kok && kok.contains(a)))) {
+        try { komsu.focus({ preventScroll: true }); } catch (e) {}
+      }
+    }
+  }
 
   // ---------- panel iskeleti ----------
   var kok = null, pen = null, onceki = null, sekme = 'hesap';
+  /* Zemine tıklama yalnız basış da zeminde başladıysa kapatır (2026-10-26 inceleme bulgusu): arama kutusunda
+     fareyle seçerken bırakma pencerenin dışına taşınca click ortak ataya, zemine düşüyordu; panel kapanıp
+     kilitleniyordu. */
+  var zeminBasis = false;
   var gorunum = 'liste', secili = null, listeYuklendi = false;
   var araZaman = null, araNo = 0, kartNo = 0, kayitNo = 0;
   var sayac = null, sonZaman = null;
+  /* Her açılış ve kapanış bir artırır: şifre çağrısı sürerken panel kapanırsa gelen yb YAZILMAZ
+     (yazılsaydı kapanan panel 30 dk açık kalırdı; "panel kapanınca kilitlensin"). acilisNo yalnız giriş cevabını
+     korur; öbür bütün yb'li cevapları oturum dönemi (oturumNo, 2026-10-29) korur. */
+  var acilisNo = 0;
+  /* Silinecek hesaplar (göç 0007): [{ username, display_name, bitis (YEREL ms) }]. Kalan süre sunucunun
+     saniyesinden alındığı an + kalan diye yerel bitişe çevrilir (cihaz saati kayık olabilir). */
+  var bekleyenler = [], bekleyenNo = 0, kutuMesgul = false, bitisZaman = null, sonDolum = 0;
   /* Şifre kapısı araya girince (süre doldu) bitince ne yapılacak: yükleme ise
      kendiliğinden yeniden denenir; yıkıcı işlem ise TEKRARLANMAZ, yazılanlar
      yerinde durur, yönetici yeniden basar. */
@@ -334,10 +477,15 @@
             '<div class="yon-kapi-yer" hidden></div>' +
             '<div class="yon-hesaplar" hidden>' +
               '<div class="yon-ust">' +
-                '<span class="yon-sure" title="Yönetici oturumunun kalan süresi">' + svg('saat') + '<span class="yon-sure-yazi"></span></span>' +
+                '<span class="yon-sure" title="İşlem yapılmazsa kilitlenmeye kalan süre">' + svg('saat') + '<span class="yon-sure-yazi"></span></span>' +
                 '<button type="button" class="yon-btn ikincil kucuk" data-is="kilitle">' + svg('kilit') + 'Kilitle</button>' +
               '</div>' +
               '<div class="yon-liste-gorunum">' +
+                '<section class="yon-silinecek" aria-labelledby="yonSilinecekBaslik" hidden>' +
+                  '<h3 class="yon-silinecek-baslik" id="yonSilinecekBaslik">' + svg('cop') + 'Silinecek hesaplar</h3>' +
+                  '<p class="yon-silinecek-not">Süre dolunca kendiliğinden silinir.</p>' +
+                  '<ul class="yon-silinecek-liste"></ul>' +
+                '</section>' +
                 '<div class="yon-ara">' + svg('ara') +
                   '<input type="search" id="yonAra" class="yon-girdi" placeholder="Kullanıcı adı ya da ad" aria-label="Hesap ara" ' +
                     'maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false">' +
@@ -359,6 +507,7 @@
       '</div>';
     pen = kok.querySelector('.yon-pencere');
 
+    kok.addEventListener('pointerdown', function (e) { zeminBasis = e.target === kok; });
     kok.addEventListener('click', tikla);
     kok.addEventListener('submit', function (e) {
       if (e.target.closest('.yon-kapi')) { e.preventDefault(); giris(); }
@@ -383,6 +532,12 @@
       // switchBox gerekçesiyle aynı).
       setTimeout(function () { location.reload(); }, 180);
     });
+    /* 2026-10-29: panelde yerel etkileşim "işlem" sayılır (aşağıda etkinlik). Kökte, YAKALAMA evresinde: etkileşim, onu
+       işleyen dinleyiciden (tikla, aramanın Enter'ı, …) ÖNCE kaydedilir, cevap ne kadar çabuk gelirse gelsin o basışı
+       taşır (kabarcıklanmada anında gelen cevap basıştan önce sayılıyordu: benimsenmiyor ya da boşuna tazele
+       planlanıyordu; U1 tarayıcı testi). Zemin dahil. Yalnız gerçek kullanıcı olayı (isTrusted): programla tıklama
+       sayılmaz. */
+    ['pointerdown', 'keydown', 'input', 'wheel', 'click'].forEach(function (ad) { kok.addEventListener(ad, etkinlik, { capture: true, passive: true }); });
     // 'toggle' kabarcıklanmaz: doğrudan bağlanır.
     q('.yon-kayit-kutu').addEventListener('toggle', function () { if (this.open) kayitYukle(); });
     sustur();
@@ -396,7 +551,7 @@
   function mesgul() { return !!(kok && kok.querySelector('[aria-busy="true"]')); }
 
   function tikla(e) {
-    if (e.target === kok) { if (!mesgul()) kapat(); return; }
+    if (e.target === kok) { var zeminden = zeminBasis; zeminBasis = false; if (zeminden && !mesgul()) kapat(); return; }
     var t = e.target.closest('button');
     if (!t || !kok.contains(t)) return;
     if (t.classList.contains('yon-kapat')) { kapat(); return; }
@@ -408,7 +563,7 @@
     switch (is) {
       case 'kilitle': kilitle(); break;
       case 'geri': listeyeDon(); break;
-      case 'ac-dondur': case 'ac-sifre': case 'ac-oturum': alanAc(is.slice(3), t); break;
+      case 'ac-dondur': case 'ac-sifre': case 'ac-oturum': case 'ac-yonetici-yap': case 'ac-yonetici-al': alanAc(is.slice(3), t); break;
       case 'vazgec': alanKapat(true); break;
       case 'dondur': dondur(t); break;
       case 'coz': coz(t); break;
@@ -416,6 +571,11 @@
       case 'kilit-ac': kilitAc(t); break;
       case 'oturum-kapat': oturumKapat(t); break;
       case 'sil': sil(t); break;
+      // Kutudaki düğmede data-ad var; karttakinde yok (kartın hesabı).
+      case 'hemen-sil': if (t.hasAttribute('data-ad')) kutuIslem(t, 'hemen-sil'); else hemenSil(t); break;
+      case 'geri-al': if (t.hasAttribute('data-ad')) kutuIslem(t, 'geri-al'); else geriAl(t); break;
+      case 'yonetici-yap': yetkiDegistir(t, true); break;
+      case 'yonetici-al': yetkiDegistir(t, false); break;
     }
   }
 
@@ -532,9 +692,11 @@
     var yer = q('.yon-kapi-yer');
     q('.yon-hesaplar').hidden = true;
     if (!yer.firstChild) { yer.innerHTML = kapiHtml(); sustur(); }
+    /* 2026-10-29 Arda (seçenek 1): "panelde 30 dk hiçbir işlem yapılmazsa kilitlenir". "Süre doldu…" AYNEN (P1 çıkarımı:
+       401 başka nedenle de gelir; eski sunucuya bağlıyken panel girişten 30 dk sonra kilitlenir). */
     q('.yon-kapi-not').textContent = neden === 'bitti'
       ? 'Süre doldu. Şifreni yazınca kaldığın yerden devam edersin.'
-      : 'Panel 30 dakika açık kalır.';
+      : 'Panel kapanınca ya da 30 dakika işlem yapılmazsa kilitlenir.';
     durumYaz('kapi', '');
     var inp = q('#yonSifre'), goz = q('.yon-kapi .yon-goz');
     inp.value = ''; inp.type = 'password';
@@ -568,30 +730,37 @@
     if (!sifre) { durumYaz('kapi', MESAJ['eksik-giris'], 'hata'); inp.focus(); return; }
     var t = (window.Learner && typeof window.Learner.token === 'function') ? window.Learner.token() : null;
     if (!t) { durumYaz('kapi', MESAJ['belirtec-gecersiz'], 'hata'); return; }
+    var no = acilisNo;
     bekle(btn, true, 'kapi');
     cagir('giris', { token: t, sifre: sifre }).then(function (res) {
-      if (typeof res.yb !== 'string' || !res.yb) throw { kod: 'bilinmiyor' };
-      oturumYaz(res.yb, Date.now() + OTUZ_DK);   // yerel saatle (yukarıda: oturum)
       bekle(btn, false, 'kapi');
       inp.value = '';
-      if (kok.hidden) return;
+      /* Çağrı sürerken panel kapandı (× işlem sürerken de kapatır): yb YAZILMAZ, panel kilitli kalır. */
+      if (no !== acilisNo || !kok || kok.hidden) return;
+      if (typeof res.yb !== 'string' || !res.yb) throw { kod: 'bilinmiyor' };
+      /* Yerel saatle (yukarıda: oturum). sahip: göç 0008; eski sunucu vermez → düğmeler görünmez. yenilenir
+         (2026-10-29): sunucu her işlemde yeni yb verir ve tazele'yi tanır; eski sunucu vermez → bitiş girişten 30 dk,
+         tazele hiç gitmez. */
+      oturumYaz(res.yb, Date.now() + OTUZ_DK, !!(res.yonetici && res.yonetici.sahip === true), res.yenilenir === true);
       kapiGizle();
       sureTazele();
       zamanlayici();
       var sonra = devam; devam = null;
       if (typeof sonra === 'function') sonra();
-      else if (!listeYuklendi && gorunum === 'liste') ara(q('#yonAra').value);
+      else if (!listeYuklendi && gorunum === 'liste') listeYukle();
+      else if (gorunum === 'liste') bekleyenYukle();   // Kilitle'den dönüş: kutudaki süreler eskimiş olabilir
       ilkOdak();
     }).catch(function (h) {
       h = kodu(h);
       bekle(btn, false, 'kapi');
-      if (sahip(OTURUMU_BITIREN, h.kod)) {
+      if (sahip(OTURUMU_BITIREN, h.kod)) {   // öğrenci oturumu geçersiz: panel kapalı olsa da oturum biter
         kapat();
         if (window.Learner && typeof window.Learner.expire === 'function') window.Learner.expire(h.kod);
         return;
       }
+      if (no !== acilisNo || !kok || kok.hidden) return;
       durumYaz('kapi', metin(h), 'hata');
-      if (!kok.hidden) { try { inp.select(); inp.focus(); } catch (e) {} }
+      try { inp.select(); inp.focus(); } catch (e) {}
     });
   }
 
@@ -616,11 +785,53 @@
     if (!kok || kok.hidden) return;
     var o = oturumOku();
     if (!o) {
-      if (sekme === 'hesap' && !q('.yon-hesaplar').hidden) oturumBitti(gorunum === 'kart' ? null : function () { ara(q('#yonAra').value); });
+      if (sekme === 'hesap' && !q('.yon-hesaplar').hidden) oturumBitti(gorunum === 'kart' ? null : function () { listeYukle(); });
       return;
     }
     var dk = Math.max(1, Math.ceil((o.bitis - Date.now()) / 60000));
     q('.yon-sure-yazi').textContent = 'Açık · ' + dk + BB + 'dk';
+    bekleyenSureTazele();
+  }
+
+  // ---------- silinecek hesapların kalan süresi (göç 0007) ----------
+  /* "12 dk kaldı": yerel bitişten, dakika yukarı yuvarlanır (son dakikada da 1). */
+  function kalanMetni(bitis) { return Math.max(1, Math.ceil((bitis - Date.now()) / 60000)) + BB + 'dk kaldı'; }
+  /* Metinler sureTazele ile (15 sn'de bir) tazelenir. */
+  function bekleyenSureTazele() {
+    if (!kok) return;
+    [].forEach.call(kok.querySelectorAll('[data-bitis]'), function (el) {
+      var b = Number(el.getAttribute('data-bitis'));
+      if (isFinite(b)) el.textContent = kalanMetni(b);
+    });
+  }
+  /* Süre dolduğu AN bir kez: liste (ve kutu) ya da bekleyen kart sunucudan yeniden okunur; sunucu süresi
+     dolanı önce temizler, satır gider. İki yenileme arası en az 5 sn (sunucu dolanı hâlâ döndürürse istek
+     yağmuru olmasın). Yalnız GÖRÜNEN görünümün süreleri izlenir: kartta kartın kendi süresi, listede kutunun
+     satırları (2026-10-26 inceleme bulgusu: kart açıkken gizli kutu satırının süresi geçince 5 sn'de bir boş
+     zamanlayıcı kuruluyordu). Listeye dönüşte kutu ya yeniden yüklenir ya da izleme yeniden kurulur (listeyeDon). */
+  function sureyiIzle() {
+    clearTimeout(bitisZaman); bitisZaman = null;
+    if (!kok || kok.hidden) return;
+    var kap = q(gorunum === 'kart' ? '.yon-kart-gorunum' : '.yon-liste-gorunum');
+    if (!kap) return;
+    var enYakin = Infinity;
+    [].forEach.call(kap.querySelectorAll('[data-bitis]'), function (el) {
+      var b = Number(el.getAttribute('data-bitis'));
+      if (isFinite(b) && b < enYakin) enYakin = b;
+    });
+    if (enYakin === Infinity) return;
+    var sure = Math.max(enYakin - Date.now() + 300, sonDolum + 5000 - Date.now(), 0);
+    if (sure < 2147483000) bitisZaman = setTimeout(sureDoldu, sure);
+  }
+  function sureDoldu() {
+    bitisZaman = null;
+    if (!kok || kok.hidden || !oturumOku()) return;
+    sonDolum = Date.now();
+    listeYuklendi = false;   // listede "Silinecek" etiketi ya da hesabın kendisi eskidi
+    if (gorunum === 'liste') { listeYukle(); return; }
+    var kartta = q('.yon-kart-gorunum [data-bitis]');
+    if (kartta && Number(kartta.getAttribute('data-bitis')) <= Date.now() && secili) kartYukle(secili);
+    else sureyiIzle();
   }
   /* Sayaç dakikada bir yetiyor; kapı da süre dolduğu AN kendiliğinden döner. */
   function zamanlayici() {
@@ -633,17 +844,86 @@
     if (kalan < 2147483000) sonZaman = setTimeout(sureTazele, Math.max(0, kalan) + 50);
   }
 
+  // ---------- yerel etkileşim → tazele (2026-10-29) ----------
+  /* ANA OTURUMUN ÇIKARIMI (Arda'nın sözü değil): "çalışırken HİÇ kilitlenmez" yalnız sunucu istekleri sayılırsa tutmaz
+     (uzun listeyi okurken, şifre ya da not yazarken panel kilitlenirdi). Panelin kökünde dokunma/tıklama, tuş, yazma ve
+     tekerlek "işlem" sayılır; sunucuya iş gitmiyorsa en çok dakikada bir "tazele" ile taşınır. Fareyi yalnız gezdirmek,
+     programla tıklama ve programla kaydırma sayılmaz. Yalnız sunucu "yenilenir" dediyse (giriş cevabı; eski sunucuya hiç
+     gitmez). Başka istek yoldayken gönderilmez (onun cevabı da yeniler; kendi şifresi sürerken eski sürümlü tazele 401
+     alıp paneli kilitlemesin). Etkileşimden en erken TAZELE_GECIKME sonra: aynı basışın kendi isteği önce yola çıkar,
+     kapatan / kilitleyen basışta (×, Esc, zemin, Kilitle) zamanlayıcı oturumSil'le silinir. Bu bekleme yalnız zamanlayıcı
+     kurulurken (ilk taşınmamış etkileşimde) sayılır: zamanlayıcı dolunca (zamanGeldi) sonraki etkileşimler gönderimi ileri
+     itmez (2026-11-01, R2 incelemesi: zamanlayıcı her dolumda en son etkileşimle yeniden kuruluyordu; aralarında 1,5 sn
+     boşluk olmayan yazma / kaydırma sürdükçe tazele hiç gitmiyor, yerel bitiş gelince panel ÇALIŞIRKEN kilitleniyordu).
+     Panel kapalı / sayfa gizliyken yok: kapanınca oturum ve zamanlayıcı silinir (oturumSil).
+     Düşen deneme (ağ, 500; P2 denetimi): kilitlemez, kullanıcıya bir şey yazmaz; TEK yeniden deneme hakkı doğar, en geç
+     yerel bitişten TAZELE_PAY önce. O da düşerse yalnız YENİ etkileşimle (ağ yokken arka planda döngü kurulmaz).
+     Sunucu tazele'yi tanımıyor (400 gecersiz-islem: README "tazele'yi kaldırma" yolu ya da geri alınmış sunucu): o oturumda
+     bir daha gönderilmez (tazeleKapali; oturumSil sıfırlar), kullanıcıya bir şey yazmaz. YALNIZ tazele durur: sunucu işlem
+     cevaplarında yb veriyorsa bitiş onlarla uzamayı sürdürür (2026-11-01, R2 incelemesi: 400 "yenilenir"i de kapatıyordu,
+     geçişte panel işlemler sürerken de kilitleniyordu). Bilinen bedel (P2 Minor 9): oturum açıkken sunucu v1'e TAM geri
+     alınır ve kendi şifresi değiştirilirse yerel sayaç sunucudakinden uzun gösterir; o yb'nin süresi dolunca ilk sunucu
+     isteği 401 → kapı "Süre doldu…". */
+  var sonEtkinlik = 0, sonDeneme = 0, tazeleZaman = null, tekrarHakki = false, tazeleKapali = false;
+  function etkinlik(e) {
+    if (e && e.isTrusted === false) return;
+    sonEtkinlik = Date.now();
+    tazelePlanla();
+  }
+  function tazelePlanla(zamanGeldi) {
+    if (tazeleZaman || tazeleKapali || yolda.sayi || !kok || kok.hidden || document.visibilityState === 'hidden') return;
+    var o = oturumOku();
+    if (!o || o.yenilenir !== true) return;
+    var yenileme = o.bitis - OTUZ_DK;
+    if (sonEtkinlik <= yenileme) return;                      // her etkileşim bir yenilemeyle taşındı
+    if (sonEtkinlik <= sonDeneme && !tekrarHakki) return;     // son deneme düştü, tekrar hakkı yok: yeni etkileşim bekler
+    // Pencere (son yenileme / deneme + 60 sn); etkileşimin 1,5 sn'si yalnız zamanlayıcı kurulurken (dolunca beklemez).
+    var zaman = Math.max(Math.max(yenileme, sonDeneme) + TAZELE_ARALIK, zamanGeldi === true ? 0 : sonEtkinlik + TAZELE_GECIKME);
+    if (tekrarHakki) zaman = Math.min(zaman, o.bitis - TAZELE_PAY);   // düşen denemeden sonra: yerel bitişten önce bir kez
+    var kalan = zaman - Date.now();
+    if (kalan > 0) { tazeleZaman = setTimeout(function () { tazeleZaman = null; tazelePlanla(true); }, kalan); return; }
+    tazeleGonder();
+  }
+  function tazeleGonder() {
+    var no = oturumNo, tekrar = tekrarHakki;
+    tekrarHakki = false;
+    sonDeneme = Date.now();
+    yonCagir('tazele', {}).catch(function (h) {
+      if (no !== oturumNo || !kok || kok.hidden) return;
+      h = kodu(h);
+      if (h.kod === 'yonetici-oturumu-bitti') {
+        // Başka istek yoldaysa onun cevabı belirler (kendi şifresi sürerken sürüm artmış olabilir).
+        if (yolda.sayi) return;
+        // sureTazele'deki gibi: kapı Hesaplar sekmesinde açılır; listede dönüşte liste yeniden okunur, kartta form yerinde.
+        if (sekme === 'hesap' && !q('.yon-hesaplar').hidden) oturumBitti(gorunum === 'kart' ? null : function () { listeYukle(); });
+        else oturumSil();
+        return;
+      }
+      // Sunucu tazele'yi tanımıyor: bu oturumda bir daha denenmez, sessiz; bitiş işlem cevaplarıyla uzamayı sürdürür.
+      if (h.kod === 'gecersiz-islem') { tazeleKapali = true; return; }
+      // Ağ / 500 / bilinmiyor: kilitlemez, yazmaz (hataCoz ağ hatasını öbür çağrılardaki gibi günlüğe yazar).
+      if (!tekrar) { tekrarHakki = true; clearTimeout(tazeleZaman); tazeleZaman = null; tazelePlanla(); }
+    });
+  }
+
   // ---------- Hesaplar sekmesi ----------
   function hesapCiz() {
     if (!oturumOku()) { kapiGoster(); return; }
     kapiGizle();
     sureTazele();
     zamanlayici();
-    if (gorunum === 'liste' && !listeYuklendi) ara(q('#yonAra').value);
+    if (gorunum === 'liste' && !listeYuklendi) listeYukle();
+  }
+
+  /* Liste görünümünü baştan yükler: arama (kutudaki sorguyla) + "Silinecek hesaplar" kutusu. */
+  function listeYukle(tamamMesaji) {
+    ara(q('#yonAra').value, tamamMesaji);
+    bekleyenYukle();
   }
 
   function gorunumSec(ad, yon) {
     gorunum = ad;
+    clearTimeout(bitisZaman); bitisZaman = null;   // öbür görünümün süresi izlenmez (sureyiIzle)
     var liste = q('.yon-liste-gorunum'), kart = q('.yon-kart-gorunum');
     liste.hidden = ad !== 'liste';
     kart.hidden = ad !== 'kart';
@@ -654,8 +934,11 @@
   function etiketler(h) {
     var e = '';
     if (String(h.username || '') === benimAdim()) e += '<span class="yon-etiket sen">Sen</span>';
-    if (h.yonetici === true) e += '<span class="yon-etiket yon">Yönetici</span>';
+    // Göç 0008: sahip yönetici de olduğu için tek etiket "Sahip" (ikisi yan yana dar ekranda sıkışırdı).
+    if (h.sahip === true) e += '<span class="yon-etiket sahip">Sahip</span>';
+    else if (h.yonetici === true) e += '<span class="yon-etiket yon">Yönetici</span>';
     if (h.donduruldu || h.donduruldu_at) e += '<span class="yon-etiket buz">Donduruldu</span>';
+    if (h.silinecek === true) e += '<span class="yon-etiket sil">Silinecek</span>';
     return e;
   }
 
@@ -680,8 +963,108 @@
       if (no !== araNo) return;
       h = kodu(h);
       listeYuklendi = false;
-      if (h.kod === 'yonetici-oturumu-bitti') { oturumBitti(function () { ara(sorgu); }); return; }
+      if (h.kod === 'yonetici-oturumu-bitti') { oturumBitti(function () { ara(sorgu); bekleyenYukle(); }); return; }
       durumYaz('liste', metin(h), 'hata');
+    });
+  }
+
+  // ---------- silinecek hesaplar kutusu (göç 0007) ----------
+  /* Bekleyenleri sunucudan okur. Okunamazsa kutu SESSİZCE gizlenir, liste durum satırı ezilmez: eski sunucu
+     bu işlemi tanımaz (gecersiz-islem; yalnız learner-admin geri alınırsa: dağıtımda learner-admin siteden önce,
+     supabase/README.md "Silme beklemesi"), ağ hatasını arama zaten söyler. */
+  function bekleyenYukle() {
+    var no = ++bekleyenNo;
+    yonCagir('silinecekler', {}).then(function (res) {
+      if (no !== bekleyenNo || !kok || kok.hidden) return;
+      var simdi = Date.now();
+      bekleyenler = (Array.isArray(res.hesaplar) ? res.hesaplar : []).map(function (h) {
+        h = h || {};
+        return { username: String(h.username || ''), display_name: String(h.display_name || ''),
+          bitis: simdi + Math.max(0, Number(h.kalan_sn) || 0) * 1000 };
+      }).filter(function (b) { return !!b.username; });
+      bekleyenCiz();
+    }).catch(function (h) {
+      if (no !== bekleyenNo || !kok || kok.hidden) return;
+      h = kodu(h);
+      bekleyenler = [];
+      bekleyenCiz();
+      if (h.kod === 'yonetici-oturumu-bitti') {
+        // Arama da aynı cevabı alıp kapıyı açmış olabilir (devamı kutuyu da yükler); açmadıysa burada açılır.
+        if (q('.yon-kapi-yer').hidden) oturumBitti(function () { listeYukle(); });
+        return;
+      }
+      try { console.error('[yonetici] silinecek hesaplar okunamadı:', h.kod); } catch (e) {}
+    });
+  }
+
+  /* odak: { ad, is } ya da yok. Yeniden çizim odaktaki düğmeyi DOM'dan siler (2026-10-26 inceleme bulgusu: odak
+     BODY'ye düşüyordu): odak aynı hesabın aynı düğmesine döner, satır gittiyse arama kutusuna. Kendiliğinden
+     tazelemede odak buradan okunur; işlem hatasında düğme "Bekle…" olurken odak zaten düşmüştü, kutuIslem verir. */
+  function bekleyenCiz(odak) {
+    var kutu = q('.yon-silinecek'), ul = q('.yon-silinecek-liste');
+    if (!kutu || !ul) return;
+    var a = document.activeElement;
+    if (!odak && a && a !== ul && ul.contains(a)) odak = { ad: a.getAttribute('data-ad'), is: a.getAttribute('data-is') };
+    /* Sunucudan gelen her metin esc() ile (görünen adı çocuk yazıyor). Düğmelerin erişilebilir adı hesabı
+       söyler: liste satırlarında yalnız "Hemen sil" yazıyor, ekran okuyucu hangisi olduğunu bilsin. Boşluklar
+       yalnız metin okunurken sözcükler birleşmesin diye (ızgara ve esnek kutu onları göstermez). */
+    ul.innerHTML = bekleyenler.map(function (b) {
+      var ad = esc(b.username);
+      return '<li class="yon-silinecek-satir" data-ad="' + ad + '">' +
+        '<span class="yon-silinecek-kim"><span class="yon-silinecek-ad">' + esc(b.display_name || b.username) + '</span> ' +
+          '<span class="yon-silinecek-kadi">@' + ad + '</span></span> ' +
+        '<span class="yon-silinecek-sure" title="Kalan süre">' + svg('saat') + '<span data-bitis="' + b.bitis + '">' + kalanMetni(b.bitis) + '</span></span> ' +
+        '<span class="yon-silinecek-dugmeler">' +
+          '<button type="button" class="yon-btn ikincil kucuk" data-is="geri-al" data-ad="' + ad + '" aria-label="Geri al: @' + ad + '">Geri al</button> ' +
+          '<button type="button" class="yon-btn tehlike kucuk" data-is="hemen-sil" data-ad="' + ad + '" aria-label="Hemen sil: @' + ad + '">Hemen sil</button>' +
+        '</span>' +
+      '</li>';
+    }).join('');
+    kutu.hidden = bekleyenler.length === 0;
+    sustur();
+    if (odak) {
+      var hedef = [].filter.call(ul.querySelectorAll('button'), function (b) {
+        return b.getAttribute('data-ad') === odak.ad && b.getAttribute('data-is') === odak.is;
+      })[0];
+      try { (hedef || q('#yonAra')).focus({ preventScroll: true }); } catch (e) {}
+    }
+    sureyiIzle();
+  }
+
+  /* Kutudaki Geri al / Hemen sil. Hemen sil ONAY SORMAZ (Arda: "ona basınca gitsin direkt"; onayı silmeye
+     alırken kullanıcı adını yazarak verdi). Çağrı sürerken kutunun bütün düğmeleri kapalı: çift tık iki hesabı
+     silmesin. Başarıda satır gider, liste ve kutu tazelenir, odak arama kutusuna (yıkıcı bir düğmeye değil). */
+  function kutuIslem(btn, islem) {
+    var ad = btn.getAttribute('data-ad');
+    if (!ad || kutuMesgul) return;
+    /* Odak düğmeler kapanmadan alınır (kapanan düğmeden odak BODY'ye düşer); hatada aynı düğmeye döner. */
+    var a = document.activeElement;
+    var odak = (a && a !== q('.yon-silinecek') && q('.yon-silinecek').contains(a)) ? { ad: a.getAttribute('data-ad'), is: a.getAttribute('data-is') } : null;
+    kutuMesgul = true;
+    [].forEach.call(q('.yon-silinecek').querySelectorAll('button'), function (b) { if (b !== btn) b.disabled = true; });
+    durumYaz('liste', '');
+    bekle(btn, true, 'liste');
+    yonCagir(islem, { username: ad }).then(function (res) {
+      kutuMesgul = false;
+      if (!kok || kok.hidden) return;
+      if (islem === 'hemen-sil' && (!res || res.silindi !== true)) throw { kod: 'bilinmiyor' };
+      bekleyenler = bekleyenler.filter(function (b) { return b.username !== ad; });
+      bekleyenCiz();
+      listeYukle('@' + ad + (islem === 'hemen-sil' ? ' silindi.' : ' geri alındı.'));
+      try { q('#yonAra').focus({ preventScroll: true }); } catch (e) {}
+    }).catch(function (h) {
+      kutuMesgul = false;
+      if (!kok || kok.hidden) return;
+      h = kodu(h);
+      var bitti = h.kod === 'yonetici-oturumu-bitti';
+      bekleyenCiz(bitti ? null : odak);   // yeni çizim: düğmeler yeniden etkin, odak basılan düğmeye (kapı açılacaksa şifreye)
+      if (bitti) {
+        oturumBitti(function () { durumYaz('liste', 'Panel yeniden açıldı. İşlemi tekrar başlat.'); bekleyenYukle(); });
+        return;
+      }
+      durumYaz('liste', metin(h), 'hata');
+      // Satır eskimiş olabilir (o arada silindi, süresi doldu ya da geri alındı): kutu tazelenir, hata yerinde kalır.
+      if (h.kod === 'bulunamadi' || h.kod === 'silme-beklemiyor') { listeYuklendi = false; bekleyenYukle(); }
     });
   }
 
@@ -717,7 +1100,8 @@
     // Kart DOM'dan gider: yazılmış şifre gizli kartta bile kalmasın.
     q('.yon-kart-gorunum').innerHTML = '';
     gorunumSec('liste', -1);
-    if (!listeYuklendi) ara(q('#yonAra').value);
+    if (!listeYuklendi) listeYukle();
+    else sureyiIzle();   // kart açıkken süresi dolan kutu satırı şimdi tazelenir
     var satir = ad ? satirBul(ad) : null;
     try { (satir || q('#yonAra')).focus(); } catch (e) {}
   }
@@ -735,8 +1119,9 @@
     kartYukle(ad);
   }
 
-  /* tamamMesaji: işlemden sonra kart yeniden yüklenince durum satırında kalacak sonuç. */
-  function kartYukle(ad, tamamMesaji) {
+  /* tamamMesaji: işlemden sonra kart yeniden yüklenince durum satırında kalacak sonuç; tur 'hata' ise
+     kırmızı (ör. hesap o arada silmeye alınmış: kart güncel hâliyle, sebep yerinde). */
+  function kartYukle(ad, tamamMesaji, tur) {
     var no = ++kartNo;
     durumYaz('kart', 'Yükleniyor…');
     var sabir = setTimeout(function () { if (no === kartNo) durumYaz('kart', SABIR); }, 3500);
@@ -746,7 +1131,7 @@
       if (!res.hesap || typeof res.hesap !== 'object') throw { kod: 'bilinmiyor' };
       var odakGeride = !!(document.activeElement && document.activeElement.classList.contains('yon-geri'));
       kartCiz(res.hesap);
-      if (tamamMesaji) { durumYaz('kart', tamamMesaji, 'tamam'); islemeOdak(); }
+      if (tamamMesaji) { durumYaz('kart', tamamMesaji, tur || 'tamam'); islemeOdak(); }
       else {
         durumYaz('kart', '');   // aynı düğüm kaldı: "Yükleniyor…" silinir
         if (odakGeride) { try { q('.yon-geri').focus({ preventScroll: true }); } catch (e) {} }
@@ -756,8 +1141,18 @@
       if (no !== kartNo || secili !== ad) return;
       h = kodu(h);
       if (h.kod === 'yonetici-oturumu-bitti') { oturumBitti(function () { kartYukle(ad); }); return; }
+      if (bekleyenGitti(h, ad)) return;
       durumYaz('kart', metin(h), 'hata');
     });
+  }
+  /* Silinmeyi bekleyen hesabın kartı açıkken hesap artık yok (404): süresi doldu ve sunucu sildi, ya da başka
+     yerden Hemen sil. Kart bayat kalmaz (2026-10-26 inceleme bulgusu: "1 dk kaldı" ve etkin Geri al / Hemen sil
+     altında "hesap yok" duruyordu): listeye dönülür, sonuç söylenir. Bekleyen olmayan kartta 404 eskisi gibi
+     kartta yazılır. */
+  function bekleyenGitti(h, ad) {
+    if (h.kod !== 'bulunamadi' || !q('.yon-kart-gorunum .yon-bekliyor')) return false;
+    listeyeGec('@' + ad + ' silindi.');
+    return true;
   }
 
   function bilgi(etiket, deger) {
@@ -790,10 +1185,13 @@
     return { kilitli: false, metin: n ? n + ' yanlış deneme' : 'Yok' };
   }
 
+  /* 'sil': göç 0007'den önceki kayıtlar (o zaman anında siliyordu). */
   var ISLEM_AD = {
     'panel-giris': 'Panel açıldı', 'panel-giris-red': 'Panel şifresi yanlış', 'yetkisiz': 'Yetkisiz deneme',
     'dondur': 'Donduruldu', 'coz': 'Çözüldü', 'sifre': 'Şifre değişti', 'kilit-ac': 'Giriş kilidi açıldı',
-    'oturum-kapat': 'Oturumlar kapandı', 'sil': 'Silindi'
+    'oturum-kapat': 'Oturumlar kapandı', 'sil': 'Silindi',
+    'silmeye-al': 'Silmeye alındı', 'hemen-sil': 'Hemen silindi', 'geri-al': 'Silme geri alındı',
+    'yonetici-yap': 'Yönetici yapıldı', 'yonetici-al': 'Yöneticilikten alındı'
   };
   function kayitSatiri(r, hedefli) {
     r = r || {};
@@ -815,7 +1213,14 @@
     var ben = ad === benimAdim();
     var korumali = !ben && h.yonetici === true;
     var donmus = !!(h.donduruldu || h.donduruldu_at);
+    /* Silinmeyi bekleyen hesap (göç 0007): yalnız Geri al ve Hemen sil; sunucu öbürlerini 409 ile reddeder. */
+    var bekliyor = !ben && h.silinecek === true;
+    var bitis = bekliyor ? Date.now() + Math.max(0, Number(h.silinecek_kalan_sn) || 0) * 1000 : 0;
+    var kapali = korumali || bekliyor;
     var kilit = kilitDurumu(h.kilit);
+    /* Göç 0008: yönetici yap / al yalnız SAHİBİN oturumunda ve başkasının kartında (sahibin kendi kartı "ben"; ikinci
+       bir sahip yok). Yetki değil: sunucu her istekte denetler. */
+    var yetkiVer = sahipOturumu() && !ben && h.sahip !== true;
     var dugmeler = [];
     if (ben) {
       dugmeler.push(islemDugme('ac-sifre', 'anahtar', 'Şifremi değiştir'));
@@ -823,13 +1228,27 @@
       // Uzun yazılı düğme iki sütunu kaplar: iki satıra kırılıp ızgarada boşluk bırakıyordu.
       dugmeler.push(islemDugme('ac-oturum', 'cikis', 'Diğer cihazlardaki oturumlarımı kapat', false, '', true));
     } else {
-      dugmeler.push(donmus ? islemDugme('coz', 'gunes', 'Çöz') : islemDugme('ac-dondur', 'kar', 'Dondur', korumali));
-      dugmeler.push(islemDugme('ac-sifre', 'anahtar', 'Şifre değiştir', korumali));
-      dugmeler.push(islemDugme('kilit-ac', 'acikKilit', 'Kilidi aç', !kilit.kilitli, kilit.kilitli ? '' : 'Hesap kilitli değil'));
-      dugmeler.push(islemDugme('ac-oturum', 'cikis', 'Oturumlarını kapat', korumali));
+      // Çöz de korumalı (2026-10-26 F: sunucu başka yöneticiyi çözmez; donmuş yönetici yalnız elle SQL'le olur).
+      dugmeler.push(donmus ? islemDugme('coz', 'gunes', 'Çöz', kapali) : islemDugme('ac-dondur', 'kar', 'Dondur', kapali));
+      dugmeler.push(islemDugme('ac-sifre', 'anahtar', 'Şifre değiştir', kapali));
+      dugmeler.push(islemDugme('kilit-ac', 'acikKilit', 'Kilidi aç', kapali || !kilit.kilitli, kilit.kilitli || kapali ? '' : 'Hesap kilitli değil'));
+      dugmeler.push(islemDugme('ac-oturum', 'cikis', 'Oturumlarını kapat', kapali));
+      /* Geniş: ızgaranın tek sütunlu son satırı (dört düğmenin altında). Donmuş ya da bekleyen hesapta görünür ama
+         kapalı, nedeni üstünde (Kurallar: kontrol gizlenerek kilitlenmez; korumalı kartın düğmeleri de böyle). */
+      if (yetkiVer && h.yonetici === true) {
+        dugmeler.push(islemDugme('ac-yonetici-al', 'kalkan', 'Yöneticilikten al', bekliyor, '', true));
+      } else if (yetkiVer) {
+        dugmeler.push(islemDugme('ac-yonetici-yap', 'kalkan', 'Yönetici yap', donmus || bekliyor,
+          donmus ? 'Donmuş hesap yönetici yapılamaz' : bekliyor ? 'Silinmeyi bekleyen hesap yönetici yapılamaz' : '', true));
+      }
     }
+    /* 2026-10-26 F: "kilit açma" (sunucu artık reddediyor); kapalı "Yönetici yap"ın nedeni yalnız title'da kalmasın (klavye
+       ve dokunmatikte okunmuyordu): donmuş kartta açıklama satırında. Bekleyen yöneticide (yalnız elle SQL'le olur)
+       "Yöneticilikten al" da kapalı: "önce yöneticilikten al" denmez. */
     var aciklama = ben ? 'Kendi hesabın: dondurma ve silme kapalı.'
-      : korumali ? 'Yönetici hesabı korumalı: dondurma, şifre, oturum kapatma ve silme kapalı.' : '';
+      : korumali ? 'Yönetici hesabı korumalı: dondurma, şifre, kilit açma, oturum kapatma ve silme kapalı.' + (yetkiVer && !bekliyor ? ' Bunlar için önce yöneticilikten al.' : '')
+      : bekliyor ? 'Silinmeyi bekleyen hesapta yalnız Geri al ve Hemen sil yapılır.'
+      : yetkiVer && donmus ? 'Donmuş hesap yönetici yapılamaz; önce çöz.' : '';
 
     var ust =
       '<button type="button" class="yon-geri" data-is="geri">' + svg('geri') + 'Hesaplar</button>' +
@@ -841,6 +1260,15 @@
           (etiketler(h) ? '<span class="yon-etiketler">' + etiketler(h) + '</span>' : '') +
         '</div>' +
       '</div>' +
+      (bekliyor
+        ? '<div class="yon-bekliyor">' + svg('cop') + '<div class="yon-bekliyor-metin"><b>Silinecek</b> ' +
+            '<span class="yon-bekliyor-sure" data-bitis="' + bitis + '">' + kalanMetni(bitis) + '</span>' +
+            '<p>Süre dolunca hesap bütün verisiyle kendiliğinden silinir. Bu sürede giriş yapamaz.</p>' +
+            '<div class="yon-dugmeler">' +
+              '<button type="button" class="yon-btn ikincil kucuk" data-is="geri-al">Geri al</button>' +
+              '<button type="button" class="yon-btn tehlike kucuk" data-is="hemen-sil">Hemen sil</button>' +
+            '</div></div></div>'
+        : '') +
       (donmus
         ? '<div class="yon-donmus">' + svg('kar') + '<div><b>Donduruldu</b>' +
             (h.donduruldu_at ? ' <span>' + esc(tarihSaat(h.donduruldu_at)) + '</span>' : '') +
@@ -861,14 +1289,16 @@
       (aciklama ? '<p class="yon-aciklama">' + aciklama + '</p>' : '') +
       '<div class="yon-islemler">' + dugmeler.join('') + '</div>' +
       '<div class="yon-islem-alani" hidden></div>';
+    /* Silme 30 dk bekletir (Arda 2026-10-25): metin bunu kısaca söyler; bekleyen hesapta bölge yok (yerinde
+       bekleme kutusu: Geri al / Hemen sil). */
     var alt =
-      (ben || korumali ? '' :
+      (ben || korumali || bekliyor ? '' :
         '<section class="yon-tehlike" aria-labelledby="yonTehlikeBaslik">' +
           '<h4 id="yonTehlikeBaslik">' + svg('cop') + 'Tehlikeli bölge</h4>' +
-          '<p>Bu hesap, bütün ilerlemesi ve rozetleriyle kalıcı olarak silinir. Geri alınamaz.</p>' +
+          '<p>Hesap 30 dakika bekler, sonra bütün ilerlemesi ve rozetleriyle kalıcı olarak silinir. Beklerken giriş yapamaz.</p>' +
           '<label class="yon-etiket-ad" for="yonSilOnay">Silmek için kullanıcı adını aynen yaz: <b>' + esc(ad) + '</b></label>' +
           '<input type="text" id="yonSilOnay" class="yon-girdi" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false">' +
-          '<button type="button" class="yon-btn tehlike genis" data-is="sil" disabled>' + svg('cop') + 'Kalıcı olarak sil</button>' +
+          '<button type="button" class="yon-btn tehlike genis" data-is="sil" disabled>' + svg('cop') + 'Sil</button>' +
         '</section>') +
       '<h4 class="yon-alt">Bu hesabın son işlemleri</h4>' +
       (Array.isArray(h.kayit) && h.kayit.length
@@ -891,6 +1321,7 @@
     durum.insertAdjacentHTML('afterend', alt);
     kap.setAttribute('data-ad', ad);
     sustur();
+    sureyiIzle();
   }
 
   // ---------- satır içi işlem alanı ----------
@@ -902,12 +1333,15 @@
     if (acik) return;   // aynı düğmeye ikinci basış kapatır
     var ben = secili === benimAdim();
     var html = '';
+    /* Onay açıklaması işlem düğmesine bağlı (2026-10-26 F, C-arayuz bulgusu): odak düğmeye gelince ekran okuyucu ne
+       olacağını da okur. Aynı anda tek alan açık: kimlik tek. */
+    var notKimlik = ' id="yonIslemNot"', notBagi = ' aria-describedby="yonIslemNot"';
     if (tur === 'dondur') {
-      html = '<p class="yon-aciklama">Dondurulan hesap giriş yapamaz, açık oturumları kapanır. İlerlemesi silinmez.</p>' +
+      html = '<p class="yon-aciklama"' + notKimlik + '>Dondurulan hesap giriş yapamaz, açık oturumları kapanır. İlerlemesi silinmez.</p>' +
         '<label class="yon-etiket-ad" for="yonDondurNot">Not <small>isteğe bağlı, yalnız yöneticiler görür</small></label>' +
         '<input type="text" id="yonDondurNot" class="yon-girdi" maxlength="200" autocomplete="off">' +
         '<div class="yon-dugmeler"><button type="button" class="yon-btn ikincil" data-is="vazgec">Vazgeç</button>' +
-        '<button type="button" class="yon-btn ana" data-is="dondur">' + svg('kar') + 'Dondur</button></div>';
+        '<button type="button" class="yon-btn ana" data-is="dondur"' + notBagi + '>' + svg('kar') + 'Dondur</button></div>';
     } else if (tur === 'sifre') {
       /* YALNIZ ELLE (Arda, 2026-10-24): kişinin kendi seçtiği şifre yazılır, panel üretmez. */
       html = '<label class="yon-etiket-ad" for="yonYeniSifre">Yeni şifre</label>' +
@@ -917,9 +1351,20 @@
         '<div class="yon-dugmeler"><button type="button" class="yon-btn ikincil" data-is="vazgec">Vazgeç</button>' +
         '<button type="button" class="yon-btn ana" data-is="sifre">' + svg('anahtar') + 'Şifreyi değiştir</button></div>';
     } else if (tur === 'oturum') {
-      html = '<p class="yon-aciklama">' + (ben ? 'Öbür cihazlardaki oturumların kapanır. Bu cihaz açık kalır.' : 'Bu hesap bütün cihazlarda çıkış yapar, yeniden girmesi gerekir.') + '</p>' +
+      html = '<p class="yon-aciklama"' + notKimlik + '>' + (ben ? 'Öbür cihazlardaki oturumların kapanır. Bu cihaz açık kalır.' : 'Bu hesap bütün cihazlarda çıkış yapar, yeniden girmesi gerekir.') + '</p>' +
         '<div class="yon-dugmeler"><button type="button" class="yon-btn ikincil" data-is="vazgec">Vazgeç</button>' +
-        '<button type="button" class="yon-btn ana" data-is="oturum-kapat">' + svg('cikis') + 'Oturumları kapat</button></div>';
+        '<button type="button" class="yon-btn ana" data-is="oturum-kapat"' + notBagi + '>' + svg('cikis') + 'Oturumları kapat</button></div>';
+    } else if (tur === 'yonetici-yap') {
+      /* Göç 0008, tek adımlı onay: başkalarını silme yetkisi verir. Metin Arda'nın seçtiği "Tam yetki"nin kendisi. */
+      html = '<p class="yon-aciklama"' + notKimlik + '>Paneli kendi şifresiyle açar; hesap arar, dondurur, şifre değiştirir, siler. Sana ve öbür yöneticilere dokunamaz, kimseyi yönetici yapamaz.</p>' +
+        '<div class="yon-dugmeler"><button type="button" class="yon-btn ikincil" data-is="vazgec">Vazgeç</button>' +
+        '<button type="button" class="yon-btn ana" data-is="yonetici-yap"' + notBagi + '>' + svg('kalkan') + 'Yönetici yap</button></div>';
+    } else if (tur === 'yonetici-al') {
+      /* 2026-10-26 F (C-arayuz bulgusu): eski metin "açık paneli de kapanır" diyordu; açık panel kapanmaz, bir sonraki
+         işlemde sunucu reddeder ve şifre kapısı gelir (başlık düğmesi sonraki senkronda gider). */
+      html = '<p class="yon-aciklama"' + notKimlik + '>Paneli artık açamaz; açık paneli bir sonraki işlemde kilitlenir. Hesabı ve ilerlemesi yerinde kalır.</p>' +
+        '<div class="yon-dugmeler"><button type="button" class="yon-btn ikincil" data-is="vazgec">Vazgeç</button>' +
+        '<button type="button" class="yon-btn ana" data-is="yonetici-al"' + notBagi + '>' + svg('kalkan') + 'Yöneticilikten al</button></div>';
     }
     alan.innerHTML = html;
     sustur();
@@ -963,7 +1408,12 @@
       surduruldu = true;
       if (typeof S.surdur === 'function') S.surdur();
     }
+    /* 2026-10-29: senkron duraklarken de istek "yolda" sayılır: araya eski sürümlü bir tazele girip şifre değiştikten
+       sonra 401 almasın (hazir hiç reddetmez). */
+    var y = yolda;
+    y.sayi++;
     hazir.then(function () {
+      y.sayi--;
       return yonCagir(islem, birlestir({ username: ad }, govde || {}));
     }).then(function (res) {
       yeniBelirtecler(res);
@@ -978,14 +1428,26 @@
       bekle(btn, false, 'kart');
       if (!kok || kok.hidden || secili !== ad) return;
       if (h.kod === 'yonetici-oturumu-bitti') { oturumBitti(function () { durumYaz('kart', 'Panel yeniden açıldı. İşlemi tekrar başlat.'); }); return; }
+      /* Hesap o arada başka yerden silmeye alındı ya da geri alındı (göç 0007), yönetici yapıldı, alındı ya da dondu (göç
+         0008): kart güncel hâliyle yeniden okunur, sebep kırmızı kalır (bekleyen hesabın kartında yalnız Geri al ve Hemen
+         sil açık). "Yalnız sahip" denirse oturumdaki sahip bilgisi eskimiştir: düşer, kart düğmesiz çizilir. */
+      if (sahip(KARTI_TAZELEYEN, h.kod)) {
+        if (h.kod === 'yalniz-sahip') sahiplikDussun();
+        alanKapat();
+        listeYuklendi = false;
+        kartYukle(ad, metin(h), 'hata');
+        return;
+      }
+      if (bekleyenGitti(h, ad)) return;   // bekleyen kartta Geri al / Hemen sil: hesap o arada silinmiş
       durumYaz('kart', metin(h), 'hata');
       if (islem === 'sil') silOnayTazele();
     });
   }
   /* Kart yeniden çizilince basılan düğme DOM'dan gider; odak boşa düşmesin
-     diye kartın ilk etkin işlem düğmesine geçer (dondurunca "Çöz"). */
+     diye kartın ilk etkin işlem düğmesine geçer (dondurunca "Çöz"); hepsi kapalıysa
+     (silinmeyi bekleyen hesap) bekleme kutusunun ilk düğmesine (Geri al). */
   function islemeOdak() {
-    var b = q('.yon-islemler .yon-islem:not(:disabled)');
+    var b = q('.yon-islemler .yon-islem:not(:disabled)') || q('.yon-bekliyor button');
     try { if (b) b.focus({ preventScroll: true }); } catch (e) {}
   }
   function hesapTazele(res, mesaj) {
@@ -1044,17 +1506,44 @@
     // AYNEN: kırpma dışında hiçbir sadeleştirme yok (sunucu ayrıca sadeleştirip karşılaştırır).
     btn.disabled = inp.value.trim() !== secili;
   }
+  /* Sil = 30 dk sonra silinir (göç 0007; sunucu { silinecek, kalan_sn }). Eski sunucu hâlâ anında siler
+     ({ silindi }): sonuç metni doğrusunu söyler, ama onay metni 30 dk bekleme vaat ediyor; bu yüzden dağıtımda
+     learner-admin siteden ÖNCE (2026-10-26 inceleme bulgusu, supabase/README.md "Silme beklemesi"). */
   function sil(btn) {
     var inp = q('#yonSilOnay');
     if (!inp || inp.value.trim() !== secili) { silOnayTazele(); return; }
     var onay = inp.value.trim();
     islemYap(btn, 'sil', { onay: onay }, function (res, ad) {
+      var mesaj = res && res.silinecek === true ? '@' + ad + ' 30 dakika sonra silinecek.'
+        : res && res.silindi === true ? '@' + ad + ' silindi.' : '';
+      if (!mesaj) { durumYaz('kart', MESAJ.bilinmiyor, 'hata'); return; }
+      listeyeGec(mesaj);
+    });
+  }
+  /* Kart kapanır, liste (ve kutu) sonuç metniyle yeniden yüklenir; odak arama kutusunda. */
+  function listeyeGec(mesaj) {
+    secili = null; kartNo++;
+    q('.yon-kart-gorunum').innerHTML = '';
+    gorunumSec('liste', -1);
+    listeYukle(mesaj);
+    try { q('#yonAra').focus(); } catch (e) {}
+  }
+  /* Kartta Hemen sil: onay SORMAZ (kutudakiyle aynı). */
+  function hemenSil(btn) {
+    islemYap(btn, 'hemen-sil', {}, function (res, ad) {
       if (!res || res.silindi !== true) { durumYaz('kart', MESAJ.bilinmiyor, 'hata'); return; }
-      secili = null; kartNo++;
-      q('.yon-kart-gorunum').innerHTML = '';
-      gorunumSec('liste', -1);
-      ara(q('#yonAra').value, '@' + ad + ' silindi.');
-      try { q('#yonAra').focus(); } catch (e) {}
+      listeyeGec('@' + ad + ' silindi.');
+    });
+  }
+  /* Kartta Geri al (ana oturumun çıkarımı; dosya başı): hesap eski hâline döner, kart tazelenir. */
+  function geriAl(btn) {
+    islemYap(btn, 'geri-al', {}, function (res) { hesapTazele(res, 'Silme geri alındı.'); });
+  }
+  /* Yönetici yap / Yöneticilikten al (göç 0008; onayı satır içi alanda verildi). Sunucu güncel kartı döner: etiket ve
+     düğmeler yeniden çizilir, sonuç durum satırında; odak kartın ilk etkin işlem düğmesine. */
+  function yetkiDegistir(btn, ver) {
+    islemYap(btn, ver ? 'yonetici-yap' : 'yonetici-al', {}, function (res, ad) {
+      hesapTazele(res, '@' + ad + (ver ? ' artık yönetici.' : ' artık yönetici değil.'));
     });
   }
 
@@ -1082,8 +1571,11 @@
   // ---------- aç / kapat ----------
   function sifirla() {
     gorunum = 'liste'; secili = null; listeYuklendi = false; devam = null;
-    araNo++; kartNo++; kayitNo++;
-    clearTimeout(araZaman);
+    araNo++; kartNo++; kayitNo++; bekleyenNo++;
+    clearTimeout(araZaman); clearTimeout(bitisZaman); bitisZaman = null;
+    bekleyenler = []; kutuMesgul = false;
+    q('.yon-silinecek-liste').innerHTML = '';
+    q('.yon-silinecek').hidden = true;
     q('#yonAra').value = '';
     q('.yon-liste').innerHTML = '';
     q('.yon-kart-gorunum').innerHTML = '';
@@ -1107,6 +1599,7 @@
     if (!hesap()) return;
     if (!kok) kur();
     if (!kok.hidden) return;
+    acilisNo++;
     onceki = document.activeElement;
     sifirla();
     q('.yon-ben').textContent = '@' + benimAdim();
@@ -1117,12 +1610,18 @@
     if (window.Hareket && typeof window.Hareket.pencere === 'function') window.Hareket.pencere(pen);
     ilkOdak();
   }
+  /* Kapanınca KİLİTLENİR (Arda 2026-10-25: "panel kapanınca kilitlensin"): yönetici oturumu silinir, yeniden
+     açınca şifre sorulur. Yolları: × (işlem sürerken de), Esc ve zemine tıklama (işlem sürmüyorsa), giriş
+     kapısı açılırken (learner-ui), başka ekrana geçiş (visibilitychange, işlem sürerken de) ve sayfadan
+     ayrılma (pagehide; ikisi aşağıda). Sürmekte olan şifre çağrısının yb'si de yazılmaz (acilisNo). */
   function kapat() {
     if (!kok || kok.hidden) return;
     kok.hidden = true;
-    clearInterval(sayac); clearTimeout(sonZaman); clearTimeout(araZaman);
-    araNo++; kartNo++; kayitNo++;
-    secili = null; devam = null;
+    acilisNo++;
+    oturumSil();
+    clearInterval(sayac); clearTimeout(sonZaman); clearTimeout(araZaman); clearTimeout(bitisZaman);
+    araNo++; kartNo++; kayitNo++; bekleyenNo++;
+    secili = null; devam = null; kutuMesgul = false;
     // Kart (satır içi form, yazılmış şifre) DOM'dan gider.
     q('.yon-kart-gorunum').innerHTML = '';
     var sifre = q('#yonSifre'); if (sifre) sifre.value = '';
@@ -1143,13 +1642,26 @@
     else if (!e.shiftKey && (document.activeElement === son || !icinde)) { e.preventDefault(); ilk.focus(); }
   }
 
-  /* Açılışta bir kez: süresi geçmiş ya da başka kullanıcı adına yazılmış yb silinir (learner.js
-     açılışta da bakar; burası ikinci kat, 2026-10-24 inceleme bulgusu). learner.js bu dosyadan
-     önce yükleniyor; yüklenmemişse dokunulmaz (kullanıcı adı bilinmeden geçerli yb silinmesin). */
-  if (window.Learner && typeof window.Learner.isActive === 'function') oturumOku();
+  /* Açılışta panel HEP kapalı: sekmede kalan her yb eskidir (sessionStorage yenilemede ve aynı sekmede
+     başka sayfaya geçişte durur), koşulsuz silinir (Arda 2026-10-25: "panel kapanınca kilitlensin";
+     2026-10-24'te yalnız süresi geçmiş ya da başka kullanıcı adına yazılmış yb siliniyordu, learner.js
+     de açılışta bakıyor). */
+  oturumSil();
+  /* Sayfadan ayrılırken (yenileme, sitede başka sayfa, sekmeyi kapatma) panel kapanır ve kilitlenir: geri
+     tuşuyla önbellekten (bfcache) dönen sayfa açık panel ve yb ile gelmesin. */
+  window.addEventListener('pagehide', function () { kapat(); oturumSil(); });
+  /* Başka ekrana geçiş (2026-10-26; Arda'nın "panel kapanınca kilitlensin" kararının ana oturum açıklaması:
+     "kapat düğmesi, Esc, dışına tıklama, başka ekrana geçiş, sayfa yenileme ya da sayfadan ayrılma"): sayfa
+     gizlenince (sekme ya da uygulama değişimi, pencereyi küçültme, ekran kilidi) panel kapanır ve kilitlenir;
+     ortak bilgisayarda yönetici başka ekrandayken açık panel beklemesin. Odak kaybı (blur: adres çubuğu, yan
+     yana pencere) kapatmaz: sayfa görünür kalıyor. */
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') { kapat(); oturumSil(); }
+  });
 
   window.Yonetici = {
     ADMIN: ADMIN, hesap: hesap, aktif: aktif, ayarla: ayarla, dugme: dugme, ac: ac, kapat: kapat,
+    bayrakTazele: bayrakTazele,   // learner.js: sunucunun yönetici bayrağı değişince (göç 0008)
     get acik() { return !!kok && !kok.hidden; }
   };
 })();

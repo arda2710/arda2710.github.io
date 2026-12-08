@@ -119,9 +119,16 @@
      (yönetici kendi şifresini değiştirdi) eski isteğin yenilediği belirteç
      yenisinin üstüne yazılmaz: o eski sürümle imzalı, artık geçersiz. */
   function cevabiIsle(res, gonderilen) {
-    if (res && typeof res.token === 'string' && res.token && gonderilen === token) {
+    var guncel = gonderilen === token;   // belirteç aşağıda yenilenebilir: karar önce
+    if (res && typeof res.token === 'string' && res.token && guncel) {
       token = res.token;
       if (typeof API.onToken === 'function') { try { API.onToken(res.token); } catch (e) {} }
+    }
+    /* Hesabın güncel yönetici bayrağı (2026-10-26, göç 0008: sahip bir hesabı yönetici yapar ya da yöneticilikten
+       alır). learner.js oturuma yazar, başlıktaki Yönetici düğmesi yeniden giriş beklemeden gelir ya da gider. Yalnız
+       bu oturumun cevabı; bayrağı vermeyen (eski) sunucuda hiçbir şey değişmez. Yetki değil. */
+    if (res && typeof res.yonetici === 'boolean' && guncel && typeof API.onYonetici === 'function') {
+      try { API.onYonetici(res.yonetici); } catch (e) {}
     }
     return res;
   }
@@ -340,7 +347,7 @@
     mergeProgress: mergeProgress, start: start, stop: stop, ready: Promise.resolve(false),
     flush: flush, bekleyenVar: bekleyenVar, belirteciDegistir: belirteciDegistir,
     duraklat: duraklat, surdur: surdur,
-    onToken: null, onExpired: null
+    onToken: null, onExpired: null, onYonetici: null
   };
   window.Sync = API;
 })();

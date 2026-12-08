@@ -1,0 +1,87 @@
+/* ============================================================
+   ARAÇ SAHNESİ (assets/js/arac-sahne.js; robot derslerinin araç kurulumu, 8.1+)
+   ============================================================
+   Kök .wd-root, sarmalayıcı .wd-stage-wrap: WD'nin yerleşim kuralları (wiring-diagram.css) aynen geçerli; rehber kartı ve
+   alt çubuk rehber.js'in işaretlemesi, kuralları WD'ninki. Burada yalnız resim katmanları, halka ve yakın çekim kutusu.
+   Boy .wiring-hero'nun clamp'inde KALIR (kök #wiringHero'nun içinde; ikinci clamp sahne + kart + çubuğu taşırırdı).
+   Ölçüler benzer öğelerden: kutu .wd-stage'in, halka .wd-ring'in (board-svg.css), yerleşme wd-place'in, yakın çekim
+   .wd-adim3-panel'in konum dili ve .hata-foto'nun oranı. Gizleme opacity/visibility ile (display: none YOK: araç 3B'si
+   katmanları a3b-gizli ile visibility: hidden yapar, kutu boyu korunur). */
+.as-stage-wrap {
+  /* .wd-stage'in esnek kuralı: kalan yüksekliği alır, sahne ortalanır. container-type: size → sahne kabın en ve boyuna
+     sığan en büyük kutu (satır içi width: min(100cqw, 100cqh * EN / BOY)). */
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  background: var(--color-surface, #fff);
+  border: 1.5px solid var(--color-border-soft, #F7EBDD);
+  border-radius: var(--radius-lg, 20px);
+  padding: 8px;
+}
+.as-stage {
+  position: relative;
+  flex: 0 0 auto;
+}
+.as-taban,
+.as-katman {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+.as-katman { transform-origin: 50% 100%; }
+.as-katman.is-ghost { opacity: 0; }
+.as-katman.is-placing { animation: wd-place 460ms var(--wd-spring) both; }
+
+/* Pin/yer halkası: .wd-ring'in rengi ve kalınlığı kenarlık olarak, is-on'da aynı nabız (1,5 sn; r 10 → 13,5 = %35). */
+.as-halka {
+  position: absolute;
+  translate: -50% -50%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2.4px solid var(--wd-accent, var(--color-accent, #1D4ED8));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--wd-ease, var(--easing-default, ease));
+}
+.as-halka.is-on {
+  opacity: 1;
+  animation: as-halka-nabiz 1.5s ease-in-out infinite;
+}
+@keyframes as-halka-nabiz {
+  0%, 100% { scale: 1; border-color: var(--wd-accent, var(--color-accent, #1D4ED8)); }
+  50%      { scale: 1.35; border-color: color-mix(in srgb, var(--wd-accent, var(--color-accent, #1D4ED8)) 35%, transparent); }
+}
+
+/* Adımın yakın çekimi: sahnenin içinde mutlak (.wd-adim3-panel'in konum dili: yerleşimden yer çalmaz, sahne kıpırdamaz),
+   .hata-foto'nun çerçevesi ve oranı (640 / 440). Eni gerçek sahnede (4g) ölçülüp Arda'ya gösterilecek; aktif halkanın karşı
+   yarısında durur (.is-sol). */
+.as-yakin {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  width: min(280px, 38%);
+  aspect-ratio: 640 / 440;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #F3E6D2;
+  border: 1.5px solid var(--color-border, #EAD3AE);
+  box-shadow: 0 10px 28px rgba(61, 48, 36, 0.18);
+  pointer-events: none;
+  animation: wd-chip-in 200ms var(--wd-ease) both;
+}
+.as-yakin.is-sol { right: auto; left: 10px; }
+.as-yakin[hidden] { display: none; }
+.as-yakin-ic { position: absolute; inset: 0; transform-origin: 0 0; }
+.as-yakin-ic img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+@media (prefers-reduced-motion: reduce) {
+  .as-katman.is-placing,
+  .as-halka.is-on,
+  .as-yakin { animation: none; }
+}

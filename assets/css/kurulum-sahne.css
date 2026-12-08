@@ -692,6 +692,11 @@
 }
 .ks-tuval .ks-kutu.ks-odak { box-shadow: inset 0 0 0 1px var(--ide-odak); }
 .ks-tuval .ks-yanpanel .ks-ara { width: 195px; margin: 0 10px 5px 15px; }
+/* Kütüphane sahnesinin arama kutusu (Ders 7.1; robot ortak talimatı §7, §R9.6): 33 karakterlik ad 195 px'e sığmaz. Gerçek IDE'nin
+   girdi kutusu gibi yazılan metnin SONU (imleç) görünür, başı solda kalır: taşan içerik flex-end ile başa (sola) taşar, ::after
+   boşluğu sığan adı solda tutar (6.1 değişmez). Yalnız #s8-ara: 1.1'in kart sahnesi ve ortak kip bekçisi (5.g.8) bu kurala girmez. */
+.ks-tuval #s8-ara { justify-content: flex-end; }
+.ks-tuval #s8-ara::after { content: ""; flex: 1 1 0; min-width: 0; }
 .ks-tuval .ks-ara-ipucu { position: absolute; left: 6px; top: 0; line-height: 24px; color: var(--ide-girdi-ipucu); }
 .ks-tuval .ks-yaziyor::after {
   content: ""; display: inline-block; width: 1px; height: 15px; margin-left: 1px;
@@ -706,6 +711,10 @@
   font-size: 13px; color: var(--ide-yan-fg);
 }
 .ks-tuval .ks-tur > span:first-child { width: 50px; }
+/* İki filtre (Kütüphane Yöneticisi: Tür, Konu; 6.1): gerçek IDE'de filtreler tek .filter-bar'da, aralarında ayırıcı yok; ayırıcı ilk
+   liste öğesinin önünde (= son filtrenin alt çizgisi). Ardından filtre gelen satırın çizgisi görünmez, yeri durur (K-0, review-gorsel
+   G5). 1.1'in tek satırına uymaz. */
+.ks-tuval .ks-tur:has(+ .ks-tur) { border-bottom-color: transparent; }
 .ks-tuval .ks-secim {
   display: inline-flex; align-items: center; justify-content: space-between;
   height: 19px; padding: 0 4px 0 4px;
@@ -723,6 +732,8 @@
   color: var(--ide-yan-fg);
 }
 .ks-tuval .ks-paket-bas { padding-right: 22px; font-size: 14px; line-height: 19px; }
+/* gerçek IDE list-widget .title: ad + yazar en çok 2 satır (uzun yazar adı kesilir; Kütüphane Yöneticisi, IDE birliği K17) */
+.ks-tuval .ks-paket-bas { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ks-tuval .ks-paket-ad { font-weight: 700; }
 .ks-tuval .ks-paket-yazar { color: var(--ide-panel-sekme-pasif); }
 .ks-tuval .ks-paket-uc { position: absolute; right: 7px; top: 22px; width: 16px; height: 16px; color: var(--ide-fg); }
@@ -1272,3 +1283,82 @@
   background: #05070d; padding: 16px; border-radius: 0; }
 .seri-sahne-kutu:fullscreen > strong { display: none !important; }
 .seri-sahne-kontrol input[type="range"] { flex: 1; accent-color: var(--color-primary); }
+
+/* ============================================================
+   Ders 6.1+: izle sahneleri (assets/js/izle-sahneleri.js)
+   ============================================================ */
+/* {sayi} yer tutucusu: sahne sayı uydurmaz (plan 2026-10-19 §3), satırda sayının yeri durur. Rengi kod
+   renklendirmesindeki sayı rengi (.ks-k-sayi): "buraya bir sayı gelir". Seri hata kartının doğru satırında, Koda Tıkla'da
+   ve Merak'ta da aynı sınıf (lesson-engine.js); oradaki Seri Port Ekranı da IDE'nin kendisi (seriKirpim, .ks-tuval), rengi
+   aşağıdaki kuraldan. */
+.ks-sayi-yer {
+  display: inline-block; padding: 0 .4em; line-height: 1.3;
+  border: 1px dashed currentColor; border-radius: .35em;
+  color: #b4d77a; font-style: italic;
+}
+/* Sahnede (main 1c07010'dan beri gerçek IDE, Light): Seri Port Ekranı'nın gövdesi editör zemini (beyaz), #b4d77a orada
+   okunmuyor. Sayı rengi IDE'ninki (--ide-k-sabit: renklendir'de sayılar bu sınıfta). IDE birliğinden (2026-10-26) beri hata
+   kartı, Koda Tıkla ve Merak'taki küçük Seri Port Ekranı da .ks-tuval içinde: yalın #b4d77a'nın görünen kullanıcısı kalmadı. */
+.ks-tuval .ks-sayi-yer { color: var(--ide-k-sabit, #b4d77a); }
+/* seriKumanda (6.1 Adım 5): kumanda kolu paneli. Üç Blender karesi (kumanda-kol-orta / -x-arti / -x-eksi, aynı
+   kadraj, 848x940) üst üste; hâl sınıfı panelde (#s7-kol.is-*): görünen kare ve alt yazı ondan. Kol kırmızı,
+   zemin açık (2.2'nin trafik paneli gibi). main 1c07010'dan beri kurallar .ks-tuval önekli: önek, .ks-tuval .ks-seri-led
+   .ks-kartpanel-resim'i (220 px, koyu zemin) ezebilsin diye (aynı özgüllük, blok sonda). */
+.ks-tuval .ks-seri-kol .ks-kartpanel-resim { height: 268px; background: radial-gradient(circle at 50% 50%, #fff, #E9E2D7 78%); }
+.ks-seri-kol [data-hal] { opacity: 0; transition: opacity .1s; }
+.ks-seri-kol.is-orta [data-hal="orta"],
+.ks-seri-kol.is-x-arti [data-hal="x-arti"],
+.ks-seri-kol.is-x-eksi [data-hal="x-eksi"] { opacity: 1; }
+.ks-kol-yazilar { display: inline-grid; }
+.ks-kol-yazilar > span { grid-area: 1 / 1; }
+/* seriMotor (7.1 Adım 5; robot ortak altyapısı 4e): motor sürücü paneli, .ks-seri-kol'un kalıbı (açık zemin, aynı yükseklik):
+   sürücünün kuşbakışı (varlık #9) ve o anki hâlin MOTOR1 / MOTOR2 satırı (izle-sahneleri.js seriMotor; hâl sınıfı panelde:
+   #s10-surucu.is-bas, .is-m0 … .is-m7). Panel sınıfı IDE birliği'nin sunum paneli yolundan (test-ide-birligi YASAK_SINIF izin
+   listesi); .ks-tuval öneki .ks-seri-kol'daki gerekçeyle. */
+.ks-tuval .ks-seri-surucu .ks-kartpanel-resim { height: 268px; background: radial-gradient(circle at 50% 50%, #fff, #E9E2D7 78%); }
+.ks-tuval .ks-seri-surucu .ks-motor-yazilar { display: inline-grid; }
+.ks-tuval .ks-seri-surucu .ks-motor-yazilar > span { grid-area: 1 / 1; opacity: 0; transition: opacity .1s; }
+.ks-tuval .ks-seri-surucu.is-bas [data-hal="bas"],
+.ks-tuval .ks-seri-surucu.is-m0 [data-hal="m0"], .ks-tuval .ks-seri-surucu.is-m1 [data-hal="m1"],
+.ks-tuval .ks-seri-surucu.is-m2 [data-hal="m2"], .ks-tuval .ks-seri-surucu.is-m3 [data-hal="m3"],
+.ks-tuval .ks-seri-surucu.is-m4 [data-hal="m4"], .ks-tuval .ks-seri-surucu.is-m5 [data-hal="m5"],
+.ks-tuval .ks-seri-surucu.is-m6 [data-hal="m6"], .ks-tuval .ks-seri-surucu.is-m7 [data-hal="m7"] { opacity: 1; }
+/* seriParlaklik (6.2 Adım 5): tek panelde üstte kumanda kolu (6.1'in kol karesi, zemini .ks-seri-kol'unki), altta
+   D5'teki LED (2.1'in seri-led-sonuk/-yanik kareleri, zemini .ks-seri-led'inki). Kutuların eni .ks-seri-led'inki;
+   iki kutu üst üste sığsın diye boyları kısalır: panel Seri Port Ekranı'nın (.ks-cikti) üstünde biter, hız kutusunu ve
+   satırları örtmez (tests/test-modul6.mjs ölçer). 114 px: main 1c07010 seri panellerini top 150'ye indirdi ve başlık iki
+   satıra düştü; 150 px'lik kutularla panel Seri Port Ekranı'na 63 px biniyordu (birleşme 2026-10-26; 1280 × 720'de panel
+   150 → 478, Seri Port Ekranı 488). Kol karesinin kutusu resmin kendi oranında (JS: aspect-ratio
+   kadrajdan), halka onun içinde yüzdeyle. Hâller (panelde is-birak, is-p1..is-p4) visibility ile değişir, geçiş yok:
+   LED katmanının saydamlığı kendi parlaklığı (style); yanık karenin çevresinde LED ışığı rengiyle (#FF5A45, şemadaki
+   .wd-led-glow'unki) hafif ışıma, o da aynı saydamlıkla söner. .ks-tuval öneki: .ks-seri-kol'daki gibi (main 1c07010). */
+.ks-tuval .ks-seri-parlak .ks-kartpanel-resim { height: auto; background: none; overflow: visible; border-radius: 0;
+  display: flex; flex-direction: column; gap: 8px; }
+.ks-parlak-kol, .ks-parlak-led { position: relative; height: 114px; overflow: hidden; border-radius: 12px; }
+.ks-parlak-kol { background: radial-gradient(circle at 50% 50%, #fff, #E9E2D7 78%); }
+.ks-parlak-led { background: radial-gradient(circle at 50% 55%, #3a4448, #1c2326 75%); }
+.ks-parlak-kare { position: relative; height: 100%; margin: 0 auto; }
+/* "itildi" halkası: yönsüz, kol başlığını çepeçevre; çizgisi .ks-vurgu'nunki (sarı + ışıma). */
+.ks-kol-itildi { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; visibility: hidden;
+  border: 3px solid #ffd23f; box-shadow: 0 0 0 4px rgba(255,210,63,.25), 0 0 24px rgba(255,210,63,.55); }
+.ks-seri-parlak:not(.is-birak) .ks-kol-itildi { visibility: visible; }
+.ks-led-parlak { visibility: hidden; filter: drop-shadow(0 0 12px rgba(255, 90, 69, .9)); }
+.ks-seri-parlak.is-p1 .ks-led-parlak[data-hal="p1"],
+.ks-seri-parlak.is-p2 .ks-led-parlak[data-hal="p2"],
+.ks-seri-parlak.is-p3 .ks-led-parlak[data-hal="p3"],
+.ks-seri-parlak.is-p4 .ks-led-parlak[data-hal="p4"] { visibility: visible; }
+.ks-parlak-yazilar { display: inline-grid; }
+.ks-parlak-yazilar > span { grid-area: 1 / 1; visibility: hidden; }
+.ks-seri-parlak.is-birak .ks-parlak-yazilar > [data-hal="birak"],
+.ks-seri-parlak:not(.is-birak) .ks-parlak-yazilar > [data-hal="itik"] { visibility: visible; }
+
+/* Küçük Seri Port Ekranı (kurulum-sahne.js seriKirpim; IDE birliği 2026-10-26, talimat §2.4): hata kartı, Koda Tıkla ve
+   Merak'taki Seri Port Ekranı Ders 1.1'in IDE'sinin KENDİSİDİR (ide() + seriPanel, gerçek IDE'nin en küçük penceresi 680 × 593),
+   yalnız alt paneli görünür. HER ZAMAN 1x: zoom / scale YOK (Kurallar: ekrana sığsın diye otomatik küçültme yok). Dış kutu
+   kabına sığmazsa kendi içinde yatay kayar (sayfa kaymaz); pencere taşanı keser. İçerideki .ks-tuval'in kuralları aynen geçerli. */
+.ks-kirpim { display: block; max-width: 100%; min-width: 0; flex: 0 1 auto; overflow-x: auto; overflow-y: hidden; }
+.ks-kirpim-pencere { position: relative; overflow: hidden; }
+/* Sahnedeki IDE .ks-dunya'nın katmanında (will-change) çizilir; kırpım da aynı katman ipucunu alır ki yazı yumuşatması 1.1'inkiyle
+   birebir olsun (ölçüldü 2026-10-26: ipucusuz sayfa düzeninde Seri Port Ekranı sekmeleri 2.1 sahnesinden farklı, ipucuyla 0 px).
+   Ölçek değildir: hesaplanmış transform "none" kalır, kırpım 1x. */
+.ks-tuval.ks-kirpim-tuval { will-change: transform; }

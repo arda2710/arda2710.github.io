@@ -70,7 +70,7 @@ window.LESSON_DATA_3_1 = {
       {
         "icon": "wrench",
         "title": "Kod yüklenmiyor mu?",
-        "text": "<strong>Araçlar &gt; Kart</strong>'ta Deneyap Mini v2, <strong>Araçlar &gt; Port</strong>'ta bir port seçili mi? Kablon veri aktaran bir kablo mu?"
+        "text": "Üstteki kart kutusunda <strong>Deneyap Mini v2</strong>, alttaki çubukta bir <strong>COM</strong> portu yazıyor mu? Kablon veri aktaran bir kablo mu?"
       }
     ]
   },

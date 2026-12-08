@@ -231,9 +231,23 @@
     duyur();
   }
 
+  /* Güç kesme beyanı (plan 2026-10-19 §4.1): devam derslerinde kurulumun ilk adımı
+     "Type-C'yi karttan çıkar" ve çocuk "Çıkardım" der (wiring-diagram.js usb:false adımı
+     → ders-sira onBeyan). İki uç da çıkık sayılır; açılışta izinli portu algıyla "bağlı"
+     sayma (init → kartTakildi) da sıfırlanır, yoksa kablo kutusu yanlış "takılı" görünürdü.
+     Ses YOK: beyan ödül anı değil (Kurallar.md). Kablo kutusundaki tek düğme yine açık:
+     çocuk kuruluma bitince kabloyu takıp ona basar. */
+  function cikar() {
+    usbUcu = false;
+    typecUcu = false;
+    algiylaBagli = false;
+    paint();
+    duyur();
+  }
+
   global.UsbLink = {
     init: init, html: html, paint: paint, toggle: toggle, detect: detect,
     connected: connected, gateMessage: gateMessage, noPowerMessage: noPowerMessage,
-    focusGate: focusGate, geriYukle: geriYukle
+    focusGate: focusGate, geriYukle: geriYukle, cikar: cikar
   };
 })(window);

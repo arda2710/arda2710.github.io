@@ -118,7 +118,22 @@
       donanim: "LED D9'da, buton D10'da → butona basılı tut → LED parmağını takip etsin.",
       kanca: 'Kartın konuşmayı öğrendi. Şimdi dinlemeyi öğrenecek: butona basınca LED yansın.',
       kancaBaslik: 'Sıradaki: Ders 3.1, Buton',
-      merak: 'Kart seni dinleyebilir mi? Butona basınca LED’i sen yak.' }
+      merak: 'Kart seni dinleyebilir mi? Butona basınca LED’i sen yak.' },
+    /* Modül 6–9: numara ve sıra Portal-Ders-Haritasi.md'den (Özgür, 2026-09-24). Modül 4 ve 5'te
+       üretilmiş ders yok; sekme kilidi sıralı olduğu için 6.1, 3.1'in rozetiyle açılır. Rozet adları
+       geçici (Arda değiştirebilir). Plan: docs/superpowers/plans/2026-10-19-yeni-dersler-6-9.md §1.4. */
+    { id: '6_1', no: '6.1', modul: 6, sayfa: 'lesson-6-1.html', ikon: 'icon-broadcast',
+      ad: 'Kumanda Kolunu Oku', sekme: 'Kumanda Kolu', rozet: 'Onuncu Kıvılcım',
+      aciklama: "Kart bir hareketi sayıya çevirir: Deneyap Kumanda Kolu, I2C kablosu ve Seri Monitör'de değişen Y sayısı.",
+      donanim: "3.1'in devresi yerinde kalır → USB'yi çıkar, kumanda kolunu I2C kablosuyla karta bağla → kodu yükle, kolu oynat.",
+      kanca: 'Buton yalnız iki şey söylüyordu: basılı ya da değil. Kumanda kolu ne kadar itildiğini bir sayıyla söyleyecek.',
+      merak: 'Kolu ne kadar ittiğini kart bir sayıyla söyleyebilir mi?' },
+    { id: '6_2', no: '6.2', modul: 6, sayfa: 'lesson-6-2.html', ikon: 'icon-bulb',
+      ad: 'Kumanda Koluyla LED Parlaklığı', sekme: 'LED Parlaklığı', rozet: 'On Birinci Kıvılcım',
+      aciklama: "Kolun sayısı LED'in ne kadar parlayacağına karar verir: if ile eşik, map ile aralık çevirme, analogWrite ile parlaklık.",
+      donanim: "USB'yi çıkar → LED kablosunu D9'dan MI'ya (kodda D5) taşı, kumanda kolu bağlı kalsın → kodu yükle, kolu it.",
+      kanca: "Kolun sayısını okudun. Şimdi o sayı LED'in ne kadar parlayacağına karar verecek.",
+      merak: 'LED yalnız yanıp sönmez: kolu ittikçe yavaş yavaş parlayabilir mi?' }
   ];
 
   LISTE.forEach(function (d, i) {

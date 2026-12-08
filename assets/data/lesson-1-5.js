@@ -71,7 +71,7 @@ window.LESSON_DATA_1_5 = {
       {
         "icon": "wrench",
         "title": "Hiçbiri yanmıyor mu?",
-        "text": "Siyah kablo üstteki <strong>GND</strong> pininden − rayına gidiyor mu? Kod gerçekten yüklendi mi: <strong>Araçlar &gt; Kart</strong>'ta Deneyap Mini v2, <strong>Araçlar &gt; Port</strong>'ta bir port seçili mi?"
+        "text": "Siyah kablo üstteki <strong>GND</strong> pininden − rayına gidiyor mu? Kod gerçekten yüklendi mi: üstteki kart kutusunda <strong>Deneyap Mini v2</strong>, alttaki çubukta bir <strong>COM</strong> portu yazıyor mu?"
       }
     ]
   },

@@ -56,7 +56,7 @@ window.LESSON_DATA_1_6 = {
       {
         "icon": "wrench",
         "title": "Hiçbir LED yanmıyor mu?",
-        "text": "Kod gerçekten yüklendi mi: <strong>Araçlar &gt; Kart</strong>'ta Deneyap Mini v2, <strong>Araçlar &gt; Port</strong>'ta bir port seçili mi? Siyah kablo üstteki <strong>GND</strong>'den modülün <strong>GND</strong> pininin sütununa gidiyor mu?"
+        "text": "Kod gerçekten yüklendi mi: üstteki kart kutusunda <strong>Deneyap Mini v2</strong>, alttaki çubukta bir <strong>COM</strong> portu yazıyor mu? Siyah kablo üstteki <strong>GND</strong>'den modülün <strong>GND</strong> pininin sütununa gidiyor mu?"
       },
       {
         "icon": "bulb",

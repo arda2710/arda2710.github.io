@@ -101,6 +101,9 @@
   --yumusak-kirmizi:   rgba(214, 39, 58, 0.10);
   --yumusak-turuncu:   rgba(242, 140, 28, 0.16);
   --yumusak-mavi:      rgba(45, 98, 181, 0.12);
+  --yumusak-sari:      rgba(249, 185, 26, 0.16);   /* Modül 6 (renk-sari saydam) */
+  /* GEÇİCİ (S1): Modül 6'nın öbür adayı açık mavinin türevi (?m6=acikmavi); Arda onaylayınca silinir. */
+  --yumusak-acikmavi:  rgba(63, 166, 220, 0.14);
 
   /* Modül rengi: varsayılan Modül 1 (kırmızı).
      --modul-metin normal boy yazı (≥ 4.5:1); --modul-baslik yalnız ≥ 24px başlık
@@ -296,6 +299,9 @@
   --yumusak-kirmizi:   rgba(232, 57, 76, 0.18);
   --yumusak-turuncu:   rgba(245, 154, 58, 0.20);
   --yumusak-mavi:      rgba(79, 134, 224, 0.22);
+  --yumusak-sari:      rgba(249, 194, 60, 0.20);   /* Modül 6 */
+  /* GEÇİCİ (S1): açık mavi adayın koyu türevi (?m6=acikmavi); Arda onaylayınca silinir. */
+  --yumusak-acikmavi:  rgba(79, 182, 232, 0.22);
 }
 
 /* Modül rengi. Ders sayfasında <html data-modul="2">, portalda modül kutusunda
@@ -320,6 +326,36 @@
   --modul-metin:       var(--metin-turuncu);
   --modul-cizgi:       var(--cizgi-turuncu);
   --modul-yumusak:     var(--yumusak-turuncu);
+}
+/* Modül 6 (Kumanda Kolu): sarı. GEÇİCİ SEÇİM (S1, 2026-10-22; Arda'nın onayı bekleniyor; gerekçe
+   .superpowers/sdd/2026-10-19-yeni-dersler-6-9/secim-gecici.md). Krem zeminde canlı sarı 1,66:1, büyük
+   başlığın 3:1'ine de yetmiyor: başlık, çizgi ve nokta rengin METİN tonunu alır (Modül 3'teki
+   --renk-turuncu-koyu'nun sarı karşılığı palette yok); canlı ton dolguda (sekme numarası), açık tonu
+   yüzeyde ve kenarlıkta. Koyu temada metin tonu zaten açık ve canlı.
+   Dönüş (açık mavi): bu bloktaki "sari" → "acikmavi", tek bul-değiştir (test-renk rengi bu bloktan okur). */
+[data-modul="6"] {
+  --modul-baslik:      var(--metin-sari);
+  --modul:             var(--metin-sari);
+  --modul-dolgu:       var(--dolgu-sari);
+  --modul-dolgu-yazi:  var(--koyu-yazi);
+  --modul-yuzey:       var(--yuzey-sari);
+  --modul-metin:       var(--metin-sari);
+  --modul-cizgi:       var(--cizgi-sari);
+  --modul-yumusak:     var(--yumusak-sari);
+}
+/* GEÇİCİ (S1): Modül 6'nın öbür adayı adreste, gerçek sayfada karşılaştırmak için: ?m6=acikmavi
+   (tema.js → <html data-m6>; 6.1 sayfası ve portalın Modül 6 kutusu). Arda onaylayınca bu blok,
+   tema.js'teki kanca ve --yumusak-acikmavi silinir. */
+:root[data-m6="acikmavi"][data-modul="6"],
+:root[data-m6="acikmavi"] [data-modul="6"] {
+  --modul-baslik:      var(--metin-acikmavi);
+  --modul:             var(--metin-acikmavi);
+  --modul-dolgu:       var(--dolgu-acikmavi);
+  --modul-dolgu-yazi:  var(--koyu-yazi);
+  --modul-yuzey:       var(--yuzey-acikmavi);
+  --modul-metin:       var(--metin-acikmavi);
+  --modul-cizgi:       var(--cizgi-acikmavi);
+  --modul-yumusak:     var(--yumusak-acikmavi);
 }
 
 body {
@@ -842,6 +878,11 @@ h1, h2, h3,
   display: none;
 }
 .connected #layer-laptop { display: block; }
+/* Laptop ekranı (IDE birliği, 2026-10-26): Arduino IDE'yi kuran dersin (1.1) IDE'sinin kendi görüntüsü
+   (tools/ide-ekran-uret.mjs; elle çizim yok). O derste IDE kurulmadan (veride ideKurulumAdimi, lesson-engine.js
+   body[data-ide-kuruldu]) tarayıcı + masaüstü. 3B'de aynı seçim kart-sahne3b.js'te (KartSahne3B.ekranKaynak). */
+body:not([data-ide-kuruldu]) #layer-laptop .lt-ide { display: none; }
+body[data-ide-kuruldu] #layer-laptop .lt-masaustu { display: none; }
 
 /* ---- Adım 3: kablo PC'de, Type-C ucu kartın hemen üstünde ----
    Arda: "3. adımda kablo takılı halde olmasın, PC'ye takılı ama Type-C
@@ -2028,6 +2069,9 @@ body[data-adim="1"]:not([data-kablo-goruldu]) #simulationBox #layer-kart, body[d
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .35); white-space: nowrap;
 }
 .ks-cip small { font-size: 11px; color: #9FE3B0; }
+/* Notun yazısı içindeki çip (değişkenli seri satırında değişkenin adı): dolgulu satır içi kutuyu satır yüksekliği saymıyor,
+   çip alt satırın yazısına biniyordu. Satır içi blok olunca satır onu kapsar; dolgu ve satır aralığı notun yazısına göre. */
+.ks-not .ks-cip { display: inline-block; line-height: 1.2; padding: 2px 7px; margin: 2px 0; }
 .ks-led { width: 64px; height: 64px; object-fit: contain; }
 .ks-led.is-acik { filter: drop-shadow(0 0 10px rgba(255, 220, 120, .55)); }
 .ks-tel { position: relative; width: 44px; height: 4px; border-radius: 4px; background: var(--color-border); }
@@ -2057,11 +2101,26 @@ body[data-adim="1"]:not([data-kablo-goruldu]) #simulationBox #layer-kart, body[d
   font-family: 'Fira Code', monospace; font-size: 13px; color: #CFE8D6;
 }
 .ks-pencere-baslik { background: #2A303B; color: #AEB6C4; font-size: 10px; padding: 2px 8px; font-family: inherit; }
-.ks-satir, .ks-hiz { padding: 6px 8px; min-height: 1.4em; }
-.ks-satir.is-yaziyor::after { content: "▌"; color: #5CFF8A; }
-.ks-nokta { display: flex; gap: 4px; padding: 0 8px 6px; }
-.ks-nokta i { width: 6px; height: 6px; border-radius: 50%; background: #5CFF8A; }
+/* .ks-pencere/.ks-satir: Merak'ın "Kod" penceresi (IDE değil). Seri Port Ekranı sahneleri IDE birliğinden (2026-10-26) beri
+   Ders 1.1'in IDE'sinin kırpımı (kurulum-sahne.js seriKirpim; kuralları yalnız kurulum-sahne.css'te). */
+.ks-satir { padding: 6px 8px; min-height: 1.4em; }
 .ks-buton { width: 48px; height: 48px; object-fit: contain; }
+/* Robot dersleri (7.1+; lesson-engine.js kodSahneHtml dur / motor / hiz / hataKontrol, ders-sira.js kod önizlemesinin kadran çipi;
+   robot ortak talimatı §5). Yalnız YENİ sınıflar (.ks-sonsuz, .ks-kadran .ks-sinir, .kod-kadran-cip): bugünkü
+   sahnelere ve 2.1–6.2'nin Serial.begin kutusuna sızmaz. Ölçü ve renkler öbür sahnelerden (kronometre .ks-saat, ibre .ks-ibre,
+   çip .ks-cip, kadranın çizgisi .ks-cizgi); yeni renk yok. Bu sınıflar IDE sınıfı değil (kod kartı; IDE birliği 5.g.1). */
+.ks-sonsuz { font-size: 30px; font-weight: 800; line-height: 1; color: var(--color-text-2); }
+.ks-kadran .ks-sinir { stroke: #3A3A44; stroke-width: 3; stroke-linecap: round; transform-box: view-box; transform-origin: 50px 50px; }
+/* Kod önizlemesindeki kadran çipi: satır yüksekliğinde, seçilemez (elle kopyalanan koda "%15 · sınır %70" karışmasın; "Kopyala"
+   zaten LessonEngine.lessonCode()'dan kopyalar). */
+.kod-onizleme .kod-kadran-cip {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 0 6px; vertical-align: baseline;
+  font-size: .9em; line-height: inherit; border-radius: 6px; background: #1F2430; color: #F5E6B8;
+  user-select: none; -webkit-user-select: none;
+}
+.kod-onizleme .kod-kadran-cip img { width: 1.2em; height: 1.2em; object-fit: contain; }
+/* Robot dersi beyan kartının ve yükleme kartının doğru-hâl görseli (ders-arac.js; .hata-foto çerçevesi, eni .wd-adim3-panel'inki). */
+.beyan-gorsel { max-width: 420px; margin-top: 8px; }
 
 /* Merak Köşesi sahnesi (LessonEngine.merakSahneHtml). */
 .merak-sahne {
@@ -2089,6 +2148,49 @@ body[data-adim="1"]:not([data-kablo-goruldu]) #simulationBox #layer-kart, body[d
   background: #11151C; color: #5CFF8A; border-radius: 8px; padding: 2px 8px;
 }
 .ks-buton.is-basili { transform: translateY(4px) scale(.94); }
+/* 6.2'den beri (lesson-engine.js kodSahneHtml pwm/esle/esik; talimat .superpowers/sdd/2026-10-19-yeni-dersler-6-9/
+   task-2-talimat-6-2.md §7.k). Son durum HTML'de: --parlak (sayı/255) çubuğu ve ışık katmanını, --konum cetvellerin
+   işaretini tutar; Hareket yalnız oraya gelişi oynatır. Renkler öbür sahnelerinkinden (yeni renk yok); dar ekranda not
+   alta iner. Ortalama ayrı `translate`ta: Motion'ın scale animasyonu `transform`u ezer (.hata-halka kalıbı). */
+/* .ks.ks-seri (Seri Port Ekranı kırpımlı kart, IDE birliği): dar ekranda not ve kırpım alta iner. Bileşik seçici: IDE'nin kendi
+   Seri Port Ekranı paneli de "ks-seri" sınıfı taşıyor (ks-cikti ks-seri); küresel .ks-seri ona sızardı (I14'ün dersi). */
+.ks.ks-seri, .ks-pwm, .ks-esle, .ks-esik { flex-wrap: wrap; }
+/* Merak Köşesi'nde kart bir esnek öğe (.ms-kare flex): en küçük eni içeriğinin (632 px'lik kırpım) eni olunca dar ekranda Merak
+   kutusunun dışına taşıyıp kesiliyordu (K-0, review-gorsel G1). Kart kutusuna sığar; kırpım hata kartı ve Koda Tıkla'daki gibi
+   KENDİ kutusunda kayar (1x, küçültme yok). Geniş ekranda etkisiz (kart zaten sığıyor). */
+.ks.ks-seri { min-width: 0; max-width: 100%; }
+.ks-pwm .ks-cubuk { position: relative; width: 64px; height: 10px; border-radius: 5px; background: var(--color-border); overflow: hidden; }
+.ks-pwm .ks-cubuk i { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--parlak, 0) * 100%); background: #F2B53A; }
+.ks-pwm-led { position: relative; width: 64px; height: 64px; flex-shrink: 0; }
+.ks-pwm-led .ks-led { position: absolute; inset: 0; }
+.ks-led-isik { opacity: var(--parlak, 0); filter: drop-shadow(0 0 10px rgba(255, 220, 120, .55)); }
+.ks-cetveller { display: grid; row-gap: 14px; }
+/* Dar ekranda yalnız cetvelin çizgisi daralır (en çok 112 px; 360 px'te ≈ 57): çip ve sayı sütunları sabit kalır ki iki
+   cetvelin uçları alt alta dursun (her cetvel ayrı grid; çip sütunu içeriğine göre olsa "yEkseni" ile "ileri" kayardı). */
+.ks-cetvel { display: grid; grid-template-columns: 76px 3.4em minmax(0, 112px) 3.4em; align-items: center; height: 26px; }
+.ks-cetvel .ks-cip { justify-self: start; }
+.ks-cetvel small { font-family: 'Fira Code', monospace; font-size: 12px; font-weight: 700; text-align: center; }
+.ks-cetvel i { position: relative; height: 4px; border-radius: 4px; background: var(--color-border); }
+/* Uç çizgileri; üst cetvelinkiler alttakinin uçlarına iner (540 ↔ 0, 1020 ↔ 255): satır 26 + aralık 14 = 40 px. */
+.ks-cetvel i::before, .ks-cetvel i::after { content: ""; position: absolute; top: -5px; height: 14px; border-left: 2px solid var(--color-text-dim); }
+.ks-cetvel i::before { left: -1px; }
+.ks-cetvel i::after { right: -1px; }
+.ks-cetvel:first-child i::before, .ks-cetvel:first-child i::after { height: 54px; border-left-style: dashed; }
+.ks-esle-isaret {
+  position: absolute; top: 50%; left: calc(var(--konum, 0) * 100%); width: 10px; height: 10px; border-radius: 50%;
+  translate: -50% -50%; background: #F2B53A; box-shadow: 0 0 0 2px var(--color-surface);
+}
+/* Sayı doğrusu: uçlarında sayı yok; koşulun doğru olduğu yan vurgulu, eşik ortada. */
+.ks-dogru { position: relative; width: 140px; height: 28px; flex-shrink: 0; }
+.ks-dogru::before { content: ""; position: absolute; left: 0; right: 0; top: 19px; height: 3px; border-radius: 3px; background: var(--color-border); }
+.ks-dogru-yan { position: absolute; top: 18px; height: 5px; border-radius: 3px; background: #5CFF8A; }
+.ks-dogru.is-sag .ks-dogru-yan { left: 50%; right: 0; transform-origin: left center; }
+.ks-dogru.is-sol .ks-dogru-yan { left: 0; right: 50%; transform-origin: right center; }
+.ks-esik-isaret {
+  position: absolute; left: 50%; top: 0; translate: -50% 0; padding-bottom: 14px;
+  font-family: 'Fira Code', monospace; font-size: 12px; font-weight: 800; line-height: 1; color: var(--color-text);
+}
+.ks-esik-isaret::after { content: ""; position: absolute; left: 50%; bottom: -2px; width: 2px; height: 14px; margin-left: -1px; background: var(--color-text); }
 
 /* "Olmadı" hata sahneleri (LessonEngine.hataKartlariHtml). */
 .hata-sahne { margin: 12px 0; }
@@ -2118,14 +2220,10 @@ body[data-adim="1"]:not([data-kablo-goruldu]) #simulationBox #layer-kart, body[d
 .hata-resim.is-yanlis .hata-halka { border-color: #E5484D; box-shadow: 0 0 0 4px rgba(229, 72, 77, .25); animation: hataAt 1.1s ease-out infinite; }
 @keyframes hataAt { 0% { box-shadow: 0 0 0 0 rgba(229, 72, 77, .55); } 100% { box-shadow: 0 0 0 16px rgba(229, 72, 77, 0); } }
 @media (prefers-reduced-motion: reduce) { .hata-resim.is-yanlis .hata-halka { animation: none; } .hata-foto img, .hata-halka { transition: none; } }
-/* Seri hız kartı (motion design). */
-.hata-seri { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border-radius: 10px; background: #1A1F28; }
-.hata-seri .ks-pencere { width: 100%; max-width: 240px; }
-.hs-yazi { display: block; padding: 8px; min-height: 3.2em; white-space: pre-wrap; font-family: 'Fira Code', monospace; font-size: 14px; color: #CFE8D6; }
-.hata-resim.is-yanlis .hs-yazi { color: #F2B53A; }
-.hs-hiz { display: flex; align-items: baseline; gap: 6px; color: #AEB6C4; font-size: 12px; font-family: 'Fira Code', monospace; }
-.hs-hiz-deger { font-size: 20px; color: #5CFF8A; font-variant-numeric: tabular-nums; }
-.hata-resim.is-yanlis .hs-hiz-deger { color: #FF6B6B; }
+/* Seri hız kartı: resmi Ders 1.1'in IDE'sinin kendisi (küçük Seri Port Ekranı, kurulum-sahne.js seriKirpim; IDE birliği
+   2026-10-26). Kırpım gerçek boyda (1x): seri kartı ızgarada hep tam satır; dar ekranda kırpım kendi kutusunda kayar. */
+.hata-kart.is-seri { grid-column: 1 / -1; }
+.hata-seri { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; border-radius: 10px; }
 .hata-etiket { align-self: flex-start; font-size: 12px; font-weight: 800; border-radius: 99px; padding: 2px 10px; }
 .hata-etiket.is-dogru { background: var(--color-success-soft); color: var(--color-success-3); }
 .hata-etiket.is-yanlis { background: rgba(214, 39, 58, .12); color: #C4202F; }

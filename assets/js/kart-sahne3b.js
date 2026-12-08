@@ -8,7 +8,7 @@
    3B AYNA (sahne3b.js ile aynı yöntem): #simulationBox'taki SVG katmanları
    (#layer-kart, -kablo, -plug, -laptop) DOM'da kalır ve dersin tek doğru
    kaynağıdır — adım (.usb-ready / .connected), LED ritmi (#layer-led,
-   #layer-glow), tezgah eşyaları (data-masa, --lt-ekran). Bu katman üstlerine
+   #layer-glow), tezgah eşyaları (data-masa), laptop ekranı (body[data-ide-kuruldu]). Bu katman üstlerine
    bir <canvas> koyar, her karede okur ve aynısını 3B çizer; SVG görünmez
    olur ama yerinde kalır.
      - Modeller Blender'dan (blender/parca3b.py, deneyap.py → assets/3b/
@@ -106,31 +106,52 @@ window.KartSahne3B = (function () {
     return s;
   }
 
-  /* Laptop ekranı: Arduino IDE penceresi, mağazadaki ekran temasının renkleri,
-     üstünden geçen yumuşak bir parıltı bandı (ekran parıltısı). */
+  /* Laptop ekranı (IDE birliği, 2026-10-26; Arda 2026-10-25: "ide uygulaması ders 1.1 deki gibi tıpatıp aynısı
+     olacak bütün derslerde"): Arduino IDE'yi kuran dersin (1.1) IDE'sinin kendi görüntüsü, elle çizim yok.
+     Görüntü tools/ide-ekran-uret.mjs'ten: assets/3b/ide-ekran.js (2B'deki assets/img/kart/ide-ekran*.webp'nin aynı
+     baytları, data: URI: file:// sayfada dosyadan yüklenen resim WebGL dokusunu kirletir). Hangisi: 3B AYNA kalıbı,
+     DOM tek kaynak: body[data-ide-kuruldu] (lesson-engine.js paintDots) varsa IDE, yoksa (1.1'de IDE kurulmadan)
+     tarayıcı + masaüstü; 2B'deki styles.css kuralının aynısı. Görüntü yüklenmeden/yoksa yalnız zemin (sahte IDE
+     yok). Üstünden geçen yumuşak parıltı bandı (ekran parıltısı) aynen kalır. */
+  function ekranKaynak() { return document.body && document.body.hasAttribute('data-ide-kuruldu') ? 'ide' : 'masaustu'; }
+  var ekranResimleri = {};
+  var ekranCizilen = null;   // test kancası (bilgi().ekran): son çizimde ekranda ne vardı ('ide' | 'masaustu' | 'zemin')
+  function ekranResmi(ad) {
+    var E = window.IDE_EKRAN;
+    if (!E) return null;
+    // İkisi birden çözülür: 1.1'de IDE kurulunca ekran boş zemine düşmeden geçsin.
+    ['ide', 'masaustu'].forEach(function (k) {
+      if (E[k] && !ekranResimleri[k]) { ekranResimleri[k] = new Image(); ekranResimleri[k].src = E[k]; }
+    });
+    var r = ekranResimleri[ad];
+    return r && r.complete && r.naturalWidth ? r : null;
+  }
+  // Ekranın klavyeye/masaya düşen ışığı: ekrandaki görüntünün ortalama rengi (beyaz IDE mavi ışık saçmasın).
+  function ekranOrtalama() {
+    var o = window.IDE_EKRAN && IDE_EKRAN.ortalama;
+    return (o && ekranResmi(ekranKaynak()) && o[ekranKaynak()]) || cssVar('--lt-ekran', '#0b1220');
+  }
+  /* Test kancası: tuvalin 4 × 4 bölgesinin ortalama rengi ([r, g, b] × 16, satır satır). Ekranda gerçekten çizilenin izi;
+     test aynı görüntüyü aynı boyda tuvale çizip bununla karşılaştırır (bilgi().ekran yalnız neyin çizildiğini söyler). */
+  function tuvalIz(c) {
+    var d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, W = c.width, H = c.height, iz = [];
+    for (var by = 0; by < 4; by++) for (var bx = 0; bx < 4; bx++) {
+      var r = 0, g = 0, b = 0, n = 0;
+      for (var y = Math.floor(by * H / 4); y < Math.floor((by + 1) * H / 4); y += 4) {
+        for (var px = Math.floor(bx * W / 4); px < Math.floor((bx + 1) * W / 4); px += 4) {
+          var i = (y * W + px) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
+        }
+      }
+      iz.push([Math.round(r / n), Math.round(g / n), Math.round(b / n)]);
+    }
+    return iz;
+  }
   function ekranCiz(tuval, zaman) {
     var x = tuval.getContext('2d'), W = tuval.width, H = tuval.height;
-    var zemin = cssVar('--lt-ekran', '#0b1220'), vurgu = cssVar('--lt-vurgu', '#6FB7FF');
-    x.fillStyle = zemin; x.fillRect(0, 0, W, H);
-    x.fillStyle = 'rgba(255,255,255,0.06)'; x.fillRect(0, 0, W, 34);
-    [['#ef4444', 18], ['#f59e0b', 36], ['#22c55e', 54]].forEach(function (d) {
-      x.fillStyle = d[0]; x.beginPath(); x.arc(d[1], 17, 6, 0, 7); x.fill();
-    });
-    x.fillStyle = vurgu; x.font = 'bold 34px Arial, sans-serif'; x.textAlign = 'center';
-    x.fillText('DENEYAP ATÖLYEM', W / 2, H * 0.52);
-    x.fillStyle = 'rgba(166,149,126,0.9)'; x.font = '18px Arial, sans-serif';
-    x.fillText('Arduino IDE 2.3.10', W / 2, H * 0.52 + 30);
-    var satir = [['#7FB4FF', 0.2], ['#E5C07B', 0.3], ['#98C379', 0.14]];
-    var canli = document.documentElement.hasAttribute('data-ekran-canli');
-    satir.forEach(function (s, i) {
-      var k = canli ? Math.min(1, Math.max(0.05, ((zaman / 350) % 10) - i * 0.9) / 3) : 1;
-      x.globalAlpha = 0.6; x.fillStyle = canli ? vurgu : s[0];
-      x.fillRect(30, 56 + i * 22, W * s[1] * k, 9);
-      x.fillRect(W - 30 - W * s[1] * 0.8 * k, 56 + i * 22, W * s[1] * 0.8 * k, 9);
-    });
-    x.globalAlpha = 1;
-    x.fillStyle = 'rgba(30,41,59,1)'; x.fillRect(W / 2 - 90, H * 0.78, 180, 26);
-    x.fillStyle = vurgu; x.globalAlpha = 0.85; x.fillRect(W / 2 - 80, H * 0.78 + 8, 90, 10); x.globalAlpha = 1;
+    var kaynak = ekranKaynak(), resim = ekranResmi(kaynak);
+    x.fillStyle = cssVar('--lt-ekran', '#0b1220'); x.fillRect(0, 0, W, H);
+    ekranCizilen = 'zemin';
+    if (resim) { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(resim, 0, 0, W, H); ekranCizilen = kaynak; }
     // Parıltı: 5 sn'de bir çapraz geçen yumuşak ışık bandı.
     var p = dongu(zaman / 5000) * 2.2 - 0.6;
     var g = x.createLinearGradient(W * p - 120, 0, W * p + 120, H);
@@ -163,9 +184,13 @@ window.KartSahne3B = (function () {
     if (!window.THREE) yukler.push(yukle('assets/vendor/three.min.js'));
     Promise.all(yukler)
       .then(function () {
+        // Gereken modeller pakette yoksa (başka bir paket SAHNE3B_GLB'yi önce kurduysa) ana paket yüklenir.
+        var g = window.SAHNE3B_GLB, tamam = !!g && ['deneyap-kart', 'laptop', 'fis'].every(function (ad) { return !!g[ad]; });
         return Promise.all([window.THREE.GLTFLoader ? 0 : yukle('assets/vendor/GLTFLoader.js'),
-                            window.SAHNE3B_GLB ? 0 : yukle('assets/3b/modeller.js'),
-                            window.MASA_DOKU ? 0 : yukle('assets/3b/masa-dokulari.js')]);
+                            tamam ? 0 : yukle('assets/3b/modeller.js'),
+                            window.MASA_DOKU ? 0 : yukle('assets/3b/masa-dokulari.js'),
+                            // Laptop ekranının görüntüsü: yüklenemezse sahne yine kurulur (ekranda yalnız zemin).
+                            window.IDE_EKRAN ? 0 : yukle('assets/3b/ide-ekran.js').catch(function () {})]);
       })
       .then(function () { return Promise.all(['deneyap-kart', 'laptop', 'fis'].map(glb)); })
       .then(function (m) {
@@ -544,10 +569,10 @@ window.KartSahne3B = (function () {
       pwrMat.color.set(0xff5a4d); pwrMat.emissive.set(0xff3b30); pwrMat.emissiveIntensity = p * 2.2;
       pwrLeke.material.color.set(0xff4438); pwrLeke.material.opacity = p * 0.8;
       pwrIsik.intensity = p * 0.9;
-      // Ekran parıltısı: tema vurgusuyla klavyeye ve masaya ışık düşer.
-      var vurgu = renk(cssVar('--lt-vurgu', '#6FB7FF'), '#6FB7FF');
-      ekranLeke.material.color.copy(vurgu); ekranLeke.material.opacity = lapGorun ? 0.16 + 0.04 * Math.sin(z / 900) : 0;
-      ekranIsik.color.copy(vurgu); ekranIsik.intensity = lapGorun ? (bagli ? 1.1 : 0.8) : 0;
+      // Ekran parıltısı: ekrandaki görüntünün rengiyle klavyeye ve masaya ışık düşer.
+      var ekranRenk = renk(ekranOrtalama(), '#0b1220');
+      ekranLeke.material.color.copy(ekranRenk); ekranLeke.material.opacity = lapGorun ? 0.16 + 0.04 * Math.sin(z / 900) : 0;
+      ekranIsik.color.copy(ekranRenk); ekranIsik.intensity = lapGorun ? (bagli ? 1.1 : 0.8) : 0;
       if (lapGorun && z - sonEkran > 90) { sonEkran = z; ekranCiz(ekranTuval, z); ekranDoku.needsUpdate = true; }
 
       masaGuncelle();
@@ -579,6 +604,8 @@ window.KartSahne3B = (function () {
         kabloEgri.getSpacedPoints(Math.max(1, n - 1)).forEach(function (v) { a.push(+v.x.toFixed(4), +(v.y + kablo.position.y).toFixed(4), +v.z.toFixed(4)); });
         return a;
       },
+      // Test kancası: laptop ekranı tuvalinde çizilenin izi (tuvalIz).
+      ekranIz: function () { return tuvalIz(ekranTuval); },
       // Test kancası: laptopun (glb yereli) ve fişin TERS dünya matrisleri, fişin yerel kutusu (SVG birimi), kablo
       // yarıçapı, masa yüksekliği (bu sahnede masa y = 0). Biçim sahne3b.js kabloCevre ile aynı.
       kabloCevre: function () {
@@ -613,9 +640,14 @@ window.KartSahne3B = (function () {
 
   /* bilgi(): test için — kurulu mu, son karede kaç üçgen, hareket açık mı, kamera açısı. */
   return { kur: kur, get kurulu() { return !!(kurulu && kurulu.renderer); },
+    // Laptop ekranında ne var: 'ide' | 'masaustu' (body[data-ide-kuruldu]; sahne kurulmasa da DOM'dan okunur).
+    ekranKaynak: ekranKaynak,
     // Test kancaları: kablo noktaları (dünya) ve çevresindeki parçaların ters matrisleri (sahne3b.js ile aynı).
     kabloNoktalari: function (n) { return kurulu && kurulu.renderer ? kurulu.kabloNoktalari(n) : []; },
     kabloCevre: function () { return kurulu && kurulu.renderer ? kurulu.kabloCevre() : null; },
+    // Test kancaları: laptop ekranında çizilenin izi ve aynı izi bir tuvalden hesaplayan yardımcı (test kaynağı çizip karşılaştırır).
+    ekranIz: function () { return kurulu && kurulu.renderer ? kurulu.ekranIz() : null; },
+    tuvalIz: tuvalIz,
     bilgi: function () {
       if (!kurulu || !kurulu.renderer) return null;
       var d = kurulu.durum;
@@ -625,6 +657,8 @@ window.KartSahne3B = (function () {
         led: +(d.led || 0).toFixed(2), ledRenk: d.ledRenk,
         fisUc: d.fisUc == null ? null : +d.fisUc.toFixed(2),
         metalDisari: d.metalDisari == null ? null : +d.metalDisari.toFixed(2),   // + : metalin ucu ağzın dışında
+        ekran: ekranCizilen,   // laptop ekranına son çizilen: 'ide' | 'masaustu' | 'zemin' (görüntü yok/yüklenmedi) | null
+
         inis: +(d.inis || 0).toFixed(3) };   // laptop + fiş + kablo inişi (0: oturmuş)
     } };
 })();

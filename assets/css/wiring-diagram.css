@@ -1018,6 +1018,56 @@
   animation: wd-chip-in 200ms var(--wd-ease) both;
 }
 .wd-adim3-panel[hidden] { display: none; }
+
+/* Ders 7.1 (sürücü düzeni): tellerin kadraj kenarındaki çipi (sol motora →, sağ motora →, ← powerbank'tan; UI etiketi).
+   Yazı .wd-sign'den (13 px kalın Arial, aynı renk), kutu tahtanın yüzeyi ve deliğin çizgisiyle: yeni renk ve ölçü yok. */
+.wd-kenar-cip rect { fill: var(--wd-board-surface, #F7EEDF); stroke: #DDCBAC; stroke-width: 0.8; }
+.wd-kenar-cip text { font: 700 13px/1 Arial, sans-serif; fill: #5C4B3A; text-anchor: middle; }
+/* Adımın yakın çekimi (talimat §6.4): sahnenin sol alt köşesinde, .wd-adim3-panel'in kutusuyla (sağ alt köşe onun); kareler yan
+   yana, altında kısa yazı (1 Gevşet, 2 Sok, 3 Sık). Yeri ve boyu gerçek sayfada ölçülür (aktif parçayla kesişmez). Eni en çok
+   sahne eninin %55 kadarı (R4-2, review-4-icerik M-15: %92 iken telefonda sahnenin %97'sini örtüyor, M20'yi, telleri ve halkayı
+   kapatıyordu): M20 ve teller sahnenin sağ yarısında, kutu sol altta onlara ulaşmaz (390, 768 px'te 2B ve 3B ölçüldü: rapor §5;
+   AracSahne'nin orantılı kutusu kalıbı). Masaüstünde (sahne ≥ 420 / 0,55 px) kutu yine 420 px. */
+.wd-yakin {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+  max-width: min(420px, 55%);
+  background: var(--color-surface, #fff);
+  border: 1.5px solid var(--color-border, #EAD3AE);
+  border-radius: var(--radius-md, 14px);
+  box-shadow: 0 10px 28px rgba(61, 48, 36, 0.18);
+  padding: 8px;
+  animation: wd-chip-in 200ms var(--wd-ease) both;
+}
+.wd-yakin[hidden] { display: none; }
+.wd-yakin .wd-yakin-kare { margin: 0; flex: 1 1 0; min-width: 0; }
+.wd-yakin .wd-yakin-kare img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: #F3E6D2; }
+.wd-yakin .wd-yakin-kare figcaption { margin-top: 4px; font-size: 12px; font-weight: 800; text-align: center; color: var(--color-text-muted, #7C6552); }
+/* Güç kablosu adımının baştaki karesi (guc-kablosu.webp, 640 x 440: .hata-foto oranı; talimat §6.2 "güç kablosunun üç ucu", §8.3;
+   R4-2, review-4-icerik I-1): kare kırpımı USB-A fişini ve Type-C ucunu keserdi, resim kendi oranında durur. flex-grow oranla aynı
+   (640 / 440 = 1,4545): yüksekliği vida kareleriyle eşit. Kutu bu adımda vida kareleri motor adımındakiyle aynı boyda kalacak kadar
+   genişler: 420 + 1,4545 x 129 (vida karesi: (420 − 2 x 8 dolgu − 2 x 8 boşluk − 3 kenar) / 3) + 8 (boşluk) ≈ 616 px; dar sahnede
+   yine sahne eninin %55 kadarı (aşağıda). */
+.wd-yakin .wd-yakin-kare.wd-yakin-genis { flex-grow: 1.4545; }
+.wd-yakin .wd-yakin-genis img { aspect-ratio: 640 / 440; }
+.wd-yakin:has(> .wd-yakin-genis) { max-width: min(616px, 55%); }
+/* "Adım 3'te görmüştün" paneli açıkken yakın kutusu kapanır, panel kapanınca geri gelir (talimat §6.7 #6, çürütücü M12: "kutu öbür
+   köşeye geçer ya da panel açılınca kapanır"). İkisi de alt köşelerde ve en çok 420 px: sahnenin iç eni ≈ 860 px'in altına inince
+   üst üste biniyordu (R4-2 ölçümü, rapor §5); öbür köşeler dolu (İçini gör, büyüteç, Hareket ettir). */
+.wd-adim3-panel:not([hidden]) ~ .wd-yakin { display: none; }
+/* Grup halkası (Ders 7.1 #wd-ring-motor: iki motor klemensinin iki dairesi, is-on grupta): wd-pulse'un r'si yalnız <circle>'a
+   uygulanır, grup yalnız saydamlıkla yanıp sönüyor ve hep en büyük boyda kalıyordu; nabız dairelere de (R4-2, review-4-kod M-5).
+   Yalnız bu halka <g> (öbürleri <circle>): 11 dersin halkası değişmez. Hareket azaltılınca kapalı (bu kuraldan SONRA gelmeli). */
+.wd-ring.is-on > circle { animation: wd-pulse 1.5s ease-in-out infinite; }
+/* Hareket azaltılınca: grup halkasının nabzı ve yakın kutusunun 200 ms girişi de yok (.as-yakin'in kalıbı, arac-sahne.css; dosyanın
+   yukarıdaki reduced-motion bloğu bu kurallardan önce geldiği için onları ezemez: aynı özgüllükte sonraki kazanır). */
+@media (prefers-reduced-motion: reduce) {
+  .wd-ring.is-on > circle, .wd-yakin { animation: none; }
+}
 .wd-adim3-panel .wd-adim3-ad {
   margin: 6px 0 4px;
   font-size: 12px;
@@ -1192,6 +1242,13 @@
 /* "Hareket ettir" açıkken tuval fareyi/parmağı alır (sahne3b.js); kapalıyken tıklamalar alttaki SVG'ye. */
 .s3b-hareketli .s3b-tuval { pointer-events: auto; z-index: 5; cursor: grab; touch-action: none; }
 .s3b-hareketli .s3b-tuval:active { cursor: grabbing; }
+/* Ders 7.1 3B (sahne3b.js, robot ortak altyapısı 4i): tellerin kadraj kenarındaki çipi HTML kaplaması (SVG s3b-gizli olduğu için
+   2B'nin .wd-kenar-cip'i görünmez). Görünüş .wd-kenar-cip'in: yazı .wd-sign'ın 13 px kalın Arial'i ve rengi, kutu tahtanın yüzeyi ve
+   deliğin çizgisi, boy ve yan boşluk 2B çipinin (SU_CIP_BOY 21, SU_CIP_PAY 6): yeni renk ve ölçü yok. Yeri sahne3b her karede yazar;
+   tuvalin (z-index 1, Hareket açıkken 5) üstünde, fareyi almaz. */
+.s3b-cip { position: absolute; z-index: 6; pointer-events: none; box-sizing: border-box; height: 21px; padding: 0 6px; white-space: nowrap;
+  font: 700 13px/19px Arial, sans-serif; color: #5C4B3A; background: var(--wd-board-surface, #F7EEDF); border: 0.8px solid #DDCBAC; border-radius: 4px; }
+.s3b-cip[hidden] { display: none; }
 /* 3B kurulumda "İçini gör / Plastiği kapat" yok (Arda, 2026-10-05: "kaldır").
    SVG yedeğinde (hareket kapalı) düğme duruyor. */
 .wd-stage-wrap:has(> .wd-stage.s3b-acik) #wd-xray { display: none; }
@@ -1199,3 +1256,18 @@
 /* Ders 3.1 buton (wiring-diagram.js butonMarkup): basılınca kapak koyulaşır, sarı halka. */
 .wd-buton-kapak { fill: transparent; stroke: transparent; stroke-width: 2.2; transition: fill 80ms linear, stroke 80ms linear; }
 .wd-buton.is-basili .wd-buton-kapak { fill: rgba(0, 0, 0, .38); stroke: #FFD23F; }
+
+/* Ders 6.2 kumanda kolu (wiring-diagram.js kumandaMarkup): kodun deseni kolu itince (desen[].kol 'itik' →
+   #wd-part-kumanda.is-kol-itik) kol başlığını saran yönsüz halka; başka hâlde (6.1 dahil) hiç görünmez.
+   Kalınlığı .wd-ring'inki (board-svg.css); rengi 3.1'in desenle basılan butonunun sarısı (aşağıda .wd-buton.is-basili; Adım 5
+   sahnesinin halkası .ks-kol-itildi de bu sarı): rehberin mavi "burayı tak" halkasıyla karışmaz (review-2-icerik bulgu 5).
+   Durağan (nabız yok: Hareket kapalıyken de aynı). */
+.wd-kol-itik { display: none; fill: none; stroke: #FFD23F; stroke-width: 2.4; pointer-events: none; }
+#wd-part-kumanda.is-kol-itik .wd-kol-itik { display: inline; }
+/* LED'in ışıması desenin parlaklığıyla (wiring-diagram.js desenYak: --parlak = parlak/255 ve .is-parlak): ışık
+   katmanının saydamlığı --parlak, ampulün yanık rengi sönük renkle parlaklık oranında karışır. Seçici azaltılmış
+   hareket bloğundakilerden özgül: --parlak orada ezilmez. */
+.wd-svg.is-sira .wd-led-sira.is-yanik.is-parlak .wd-led-glow { opacity: var(--parlak); }
+.wd-svg.is-sira .wd-led-sira.is-yanik.is-parlak .wd-led-bulb {
+  fill: color-mix(in srgb, var(--sira-yanik, var(--led1-yanik, #FF3B26)) calc(var(--parlak) * 100%), var(--sira-kapali, var(--led1-kapali, #B9463E)));
+}

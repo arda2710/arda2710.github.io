@@ -16,6 +16,17 @@
    devre baştan kurulur (Arda, 2026-10-05: "yeniden diz, tek sıra").
    ============================================================ */
 
+/* EKLENTİ KAYDI (robot ortak altyapısı, plan 2026-10-19 §1.1; talimat R5 §4.1). Bir eklenti betiği (ders-arac.js; ileride
+   ders-gorev.js) sayfada bu betikten ÖNCE gelir ve yüklenirken yalnız DersSira.eklenti(ad, tanim) ile kaydolur; ders verisinde
+   ders.eklenti = ad yazan ders onu kullanır (kancalar aşağıda E.*; eklenti yoksa her satır bugünkü yol). Aşağıdaki satırlar
+   eklenti betiğinin başındakilerle AYNI: hangisi önce yüklenirse kaydı o kurar. */
+window.DersSira = window.DersSira || {};
+DersSira.eklentiler = DersSira.eklentiler || {};
+if (!DersSira.eklenti) DersSira.eklenti = function (ad, tanim) {
+  if (DersSira.eklentiler[ad]) { console.error('DersSira: "' + ad + '" eklentisi zaten kayıtlı, ikinci kayıt reddedildi.'); return false; }
+  DersSira.eklentiler[ad] = tanim; return true;
+};
+
 let currentStep = 1;
 let kimlik = null;       // ders listesindeki satır (dersler.js): numara, modül, anahtarlar
 let lessonData = null;
@@ -23,8 +34,20 @@ let ders = null;
 let wiring = null;
 
 let yuklemeUygulandi = false;   // Adım 4: "yükledim, uyguladım"
+let kutuphaneKuruldu = false;   // Adım 4 (ders.kutuphane varsa): "Kurdum"
 let kodYuklendi = false;        // yapışkan: Adım 5'e bir kez geçildi
 let senYapDurum = {};           // Adım 7: görev id → true | seçim metni
+let E = null, api = null;       // dersin eklentisi (ders.eklenti) ve kancalarına verilen ortak işlevler (initDersSira kurar)
+
+/* İsteğe bağlı ders alanları (plan 2026-10-19 §6; hepsi yoksa bugünkü davranış):
+     usbSonda    kablo kutusu devre sahnesinin ALTINDA; odak, kapı ve yönlendirme önce devre
+     kutuphane   {ad, sahne}: Adım 4'te Kütüphane Yöneticisi sahnesi + "Kurdum" beyanı (kapı)
+     kurulacak, eskiPin   wiring-diagram.js devam modu (önceki dersin devresi üstünde)
+     hataSahneleri, seriDogru   "olmadı" kartları (lesson-engine.js)
+     metinler    LED'e özgü ekran metinlerinin derse göre karşılığı (plan §6.3)
+     eklenti     eklentinin adı (DersSira.eklentiler; robot dersleri 'arac': ders-arac.js), eklentinin alanları onun dosyasında
+     usbKapilari kartın bilgisayara bağlı olması gereken adımlar (kapı ve engel yalnız bunlarda USB'ye bakar; yoksa hepsi) */
+function metin(ad, varsayilan) { return (ders.metinler && ders.metinler[ad]) || varsayilan; }
 
 function renderStepContent() {
   const area = document.getElementById('interactiveArea');
@@ -33,13 +56,14 @@ function renderStepContent() {
   if (currentStep === 2) {
     area.innerHTML = LessonEngine.renderMaterials();
   } else if (currentStep === 3) {
-    area.innerHTML = UsbLink.html() + `
+    const kablo = UsbLink.html();
+    area.innerHTML = (ders.usbSonda ? '' : kablo) + `
       <div class="wiring-hero" id="wiringHero" aria-label="Devre şeması"></div>
-      ${pinHaritasiHtml()}`;
+      ${ders.usbSonda ? kablo : ''}${pinHaritasiHtml()}`;
     UsbLink.paint();
     mountMainWiring();
   } else if (currentStep === 4) {
-    area.innerHTML = `
+    area.innerHTML = (ders.kutuphane ? kutuphaneHtml() : '') + `
       <div class="quiz-box">
         <strong style="display:flex; align-items:center; gap:8px;"><svg class="icon"><use href="#icon-bolt"/></svg>Karta yükleyeceğin kod</strong>
         <p class="step-card-desc" style="margin-top:6px;">${ders.kodNotu}</p>
@@ -47,6 +71,7 @@ function renderStepContent() {
         <button class="ai-prompt-btn" style="margin-top:10px;" onclick="LessonEngine.copyUserCode()"><svg class="icon"><use href="#icon-clipboard"/></svg>Kodu Kopyala</button>
       </div>
       ${yuklemeAdimlariHtml()}`;
+    if (ders.kutuphane) sahneKutusuKur('kutuphane', ders.kutuphane.sahne);
   } else if (currentStep === 5) {
     area.innerHTML = (ders.seriSahne ? seriSahneHtml() : '') + `<div class="quiz-box">${LessonEngine.ledCheckHtml()}</div>`;
     LessonEngine.restoreLedCheck();
@@ -88,6 +113,14 @@ function renderStepContent() {
     }
   }
 
+  /* Eklentinin bu adıma koyduğu içerik (robot: güç fişi beyan kartı): önce / sonra, dinleyicileri kur(area)'da. */
+  const ek = E && E.adimlar ? ((E.adimlar(api) || {})[currentStep]) : null;
+  if (ek) {
+    if (ek.once) area.insertAdjacentHTML('afterbegin', ek.once);
+    if (ek.sonra) area.insertAdjacentHTML('beforeend', ek.sonra);
+    if (ek.kur) ek.kur(area);
+  }
+
   syncLeftPanel();
   syncUsbSahne();
 }
@@ -112,9 +145,8 @@ function usbEkIs() {
 
 /* ---- Devre şeması --------------------------------------------------- */
 function mountWiringDiagram() {
-  if (!window.WiringDiagram) return;
   const host = document.createElement('div');
-  wiring = window.wiring = WiringDiagram.mount({
+  const ortak = {
     container: host,
     steps: lessonData.wiringSteps,
     guide: lessonData.wiringGuide,
@@ -128,8 +160,21 @@ function mountWiringDiagram() {
     emptyNote: ders.bosNot,
     doneText: 'Kodu bir sonraki adımda yükleyeceksin.',
     doneCheck: ders.bitisKontrol,
+    // Devam modu (6.1, 6.2): yalnız yeni işler kurulur; ilk adım güç kesme ("Çıkardım").
+    kurulacak: ders.kurulacak,
+    kumanda: ders.kumanda,               // Ders 6.1+: kumanda kolu + I2C kablosu (varsa kumanda düzeni kurulur; kolun yeri wiring-diagram.js KOL_SECILEN)
+    surucu: ders.surucu,                 // Ders 7.1: motor sürücü + teller (varsa sürücü düzeni kurulur; yeri wiring-diagram.js SURUCU_SECILEN)
+    eskiPin: ders.eskiPin,
+    gucYok: metin('gucYok', ''),
+    devreTamam: metin('devreTamam', ''),
+    onBeyan: function (adim) { if (adim && adim.usb === false) UsbLink.cikar(); },
     onStepChange: function () { LessonEngine.refreshGates(); updateReadyGlow(); }
-  });
+  };
+  // Eklentinin sahnesi (robot dersleri: ders.aracSahne varsa araç sahnesi; WD ile aynı arayüz). Yoksa bugünkü WD.
+  const s = E && E.sahne ? E.sahne(ortak, api) : null;
+  if (s) { wiring = window.wiring = s; return; }
+  if (!window.WiringDiagram) return;
+  wiring = window.wiring = WiringDiagram.mount(ortak);
 }
 
 function mountMainWiring() {
@@ -160,6 +205,7 @@ function syncWiringToStep() {
 }
 
 function devreKuruldu() { return !!(wiring && wiring.isBuilt()); }
+function kutuphaneTamam() { return !ders.kutuphane || kutuphaneKuruldu; }
 
 function pinHaritasiHtml() {
   return LessonEngine.pinMapHtml({
@@ -175,14 +221,27 @@ function pinHaritasiHtml() {
 function kodOnizlemeHtml() {
   const kod = LessonEngine.lessonCode();
   const kacis = kod.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  /* Robot dersleri (ders.hizSiniri; talimat §5.2, RK A-5): hız sabitinin satırının sonunda kadran çipi. Değer ve sınır Koda
+     Tıkla'nın hiz tipinden (LessonEngine.kodEtkisi: değer DersModel'den, okunamazsa çip yok). Çip tıklanmaz ve seçilemez
+     (styles.css .kod-kadran-cip): elle kopyalanan koda karışmaz; "Kopyala" lessonCode()'dan kopyalar. hizSiniri yoksa dize bugünkü. */
+  const satirlar = lessonData.ctlLines || [];
+  if (typeof ders.hizSiniri === 'number' && satirlar.map(function (l) { return l.code; }).join('\n') === kod) {
+    const html = satirlar.map(function (l, i) {
+      const e = LessonEngine.kodEtkisi(i);
+      const k = String(l.code).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return k + (e && e.tip === 'hiz' && typeof e.deger === 'number' ? '<span class="kod-kadran-cip" aria-hidden="true">' +
+        '<img src="assets/img/kod/kadran.webp" alt="" draggable="false"><b>%' + e.deger + '</b> · sınır %' + e.sinir + '</span>' : '');
+    }).join('\n');
+    return `<pre class="kod-onizleme" aria-label="Karta yüklenecek kod"><code>${html}</code></pre>`;
+  }
   return `<pre class="kod-onizleme" aria-label="Karta yüklenecek kod"><code>${kacis}</code></pre>`;
 }
 
 function yuklemeAdimlariHtml() {
   const adimlar = [
     'Arduino IDE’de eski kodu sil, bu kodu yapıştır.',
-    '<b>Araçlar &gt; Kart</b>: <b>Deneyap Mini v2</b> seçili mi bak.',
-    '<b>Araçlar &gt; Port</b>: listede görünen portu seç.',
+    'Üstteki kart kutusunda <b>Deneyap Mini v2</b> yazıyor mu bak. Yazmıyorsa kart kutusuna tıkla: <b>Başka Kart ve Port Seç</b>.',
+    'Alttaki çubukta <b>COM</b> portu yazıyor mu bak (ör. <b>COM4</b>). Yazmıyorsa <b>Başka Kart ve Port Seç</b> penceresinde portu seç.',
     'Sol üstteki <b>→ Yükle</b> düğmesine bas.'
   ];
   return `
@@ -190,13 +249,42 @@ function yuklemeAdimlariHtml() {
       <strong style="display:flex; align-items:center; gap:8px;"><svg class="icon"><use href="#icon-wrench"/></svg>Arduino IDE’de yükle</strong>
       <ol class="yukleme-adimlari">
         ${adimlar.map(a => `<li>${a}</li>`).join('')}
-      </ol>
+      </ol>${E && E.yukleme ? (E.yukleme(api) || '') : ''}
       <button type="button" class="ai-prompt-btn yukleme-onay" id="yuklemeOnayBtn"
               onclick="yuklemeyiUyguladim(this)"${yuklemeUygulandi ? ' disabled' : ''}>
         <svg class="icon"><use href="#icon-${yuklemeUygulandi ? 'check' : 'bolt'}"/></svg>${yuklemeUygulandi ? 'Uyguladım' : 'Yükledim, uyguladım'}
       </button>
-      <p class="step-card-desc yukleme-onay-not">LED'ler beklediğin gibi yanmasa bile bas — onlara <strong>Adım 5</strong>’te birlikte bakacağız.</p>
+      <p class="step-card-desc yukleme-onay-not">${metin('yuklemeNotu', 'LED\'ler beklediğin gibi yanmasa bile bas — onlara <strong>Adım 5</strong>’te birlikte bakacağız.')}</p>
     </div>`;
+}
+
+/* ---- Adım 4 (ders.kutuphane): Kütüphane Yöneticisi sahnesi + "Kurdum" beyanı ----
+   Kodun kullandığı kütüphane bir kez kurulur. Sahne izle-sahneleri.js'te (ders.kutuphane.sahne);
+   altında tek beyan düğmesi. Beyan SESSİZ (Kurallar.md: ses yalnız ödül anında) ve geri
+   alınmaz: çocuğun sözü. Kapı 4 bu beyana bakar. */
+function kutuphaneHtml() {
+  const k = ders.kutuphane;
+  const dugme = `
+      <button type="button" class="ai-prompt-btn beyan" id="beyan-kutuphane" style="margin-top:10px;"
+              onclick="kutuphaneKurdum(this)"${kutuphaneKuruldu ? ' disabled' : ''}>
+        <svg class="icon"><use href="#icon-${kutuphaneKuruldu ? 'check' : 'wrench'}"/></svg>Kurdum</button>`;
+  return sahneKutusuHtml({
+    on: 'kutuphane',
+    kutuId: 'kutuphaneKart',
+    baslik: 'Önce kütüphaneyi kur: ' + k.ad,
+    aria: sahneAria(k.sahne, 'Arduino IDE’de Kütüphane Yöneticisi’nden ' + k.ad + ' kütüphanesini kurmayı gösteren animasyon'),
+    ek: dugme
+  });
+}
+
+function kutuphaneKurdum(btn) {
+  kutuphaneKuruldu = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<svg class="icon"><use href="#icon-check"/></svg>Kurdum';
+  }
+  LessonEngine.refreshGates();
+  updateReadyGlow();
 }
 
 function yuklemeyiUyguladim(btn) {
@@ -213,37 +301,58 @@ function yuklemeyiUyguladim(btn) {
   updateReadyGlow();
 }
 
-/* ---- Adım 5 (Ders 2.1): Seri Monitör'ü açmayı gösteren sahne ------------
-   Motion design (kurulum-sahne.js SAHNELER.seri), etkileşimli alet değil: çocuk
-   aynısını kendi Arduino IDE'sinde yapar. Oynatıcı yalın: oynat/durdur + sarma. */
-function seriSahneHtml() {
+/* ---- İzle sahnesi kutusu (Adım 5 seri sahnesi; Adım 4 kütüphane sahnesi) ----
+   Motion design (kurulum-sahne.js SAHNELER, 6.1'den beri izle-sahneleri.js), etkileşimli
+   alet değil: çocuk aynısını kendi Arduino IDE'sinde yapar. Oynatıcı yalın: oynat/durdur
+   + sarma. Kimlikler önekle: Adım 5 'seri' (#seriSahne, #seriOynat, #seriCubuk,
+   #seriCerceve, #seriBuyut; 2.1/2.2'den beri aynı), Adım 4 'kutuphane'. */
+function sahneAria(ad, varsayilan) {
+  const s = window.KurulumSahne && KurulumSahne.sahneler && KurulumSahne.sahneler[ad];
+  return (s && s.aria) || varsayilan;
+}
+function sahneKutusuHtml(o) {
   return `
-    <div class="quiz-box seri-sahne-kutu" style="margin-bottom:14px;">
-      <strong style="display:flex; align-items:center; gap:8px;"><svg class="icon"><use href="#icon-search"/></svg>Seri Port Ekranı'nı aç</strong>
-      <div class="seri-sahne-cerceve" id="seriCerceve">
-        <div class="vp-video seri-sahne" id="seriSahne" role="img" aria-label="Arduino IDE'de Seri Port Ekranı'nı açıp hızı 115200 seçmeyi gösteren animasyon"></div>
-        <button type="button" class="vp-fullscreen-btn" id="seriBuyut" title="Videoyu büyüt"><svg class="icon"><use href="#icon-expand"/></svg></button>
+    <div class="quiz-box seri-sahne-kutu"${o.kutuId ? ` id="${o.kutuId}"` : ''} style="margin-bottom:14px;">
+      <strong style="display:flex; align-items:center; gap:8px;"><svg class="icon"><use href="#icon-search"/></svg>${o.baslik}</strong>
+      <div class="seri-sahne-cerceve" id="${o.on}Cerceve">
+        <div class="vp-video seri-sahne" id="${o.on}Sahne" role="img" aria-label="${o.aria}"></div>
+        <button type="button" class="vp-fullscreen-btn" id="${o.on}Buyut" title="Videoyu büyüt"><svg class="icon"><use href="#icon-expand"/></svg></button>
         <div class="vp-durdu" aria-hidden="true"><svg viewBox="0 0 12 12"><rect x="2" y="1.5" width="2.8" height="9" rx="0.8" fill="currentColor"/><rect x="7.2" y="1.5" width="2.8" height="9" rx="0.8" fill="currentColor"/></svg>Durdu</div>
       </div>
       <div class="seri-sahne-kontrol">
-        <button type="button" class="vp-btn vp-btn-pill" id="seriOynat">▶ Video Oynat</button>
-        <input type="range" id="seriCubuk" min="0" max="1000" value="0" aria-label="Animasyonda ilerle">
-      </div>
+        <button type="button" class="vp-btn vp-btn-pill" id="${o.on}Oynat">▶ Video Oynat</button>
+        <input type="range" id="${o.on}Cubuk" min="0" max="1000" value="0" aria-label="Animasyonda ilerle">
+      </div>${o.ek || ''}
     </div>`;
 }
 
+/* Adım 5 (Ders 2.1'den beri): Seri Monitör'ü açmayı gösteren sahne. Başlık derse göre
+   (metinler.seriBaslik), aria sahnenin kendisinden (izle-sahneleri.js `aria`). */
+function seriSahneAdi() { return typeof ders.seriSahne === 'string' ? ders.seriSahne : 'seri'; }
+function seriSahneHtml() {
+  return sahneKutusuHtml({
+    on: 'seri',
+    baslik: metin('seriBaslik', 'Seri Port Ekranı\'nı aç'),
+    aria: sahneAria(seriSahneAdi(), 'Arduino IDE\'de Seri Port Ekranı\'nı açıp hızı 115200 seçmeyi gösteren animasyon')
+  });
+}
+
 function seriSahneKur() {
-  const el = document.getElementById('seriSahne');
+  // 2.1: 'seri' (YANDI/SONDU); 2.2: ders.seriSahne = 'seriTrafik' (KIRMIZI/YESIL/SARI).
+  sahneKutusuKur('seri', seriSahneAdi());
+}
+
+function sahneKutusuKur(on, ad) {
+  const el = document.getElementById(on + 'Sahne');
   if (!el || !window.KurulumSahne) return;
   KurulumSahne.bagla(el);
-  // 2.1: 'seri' (YANDI/SONDU); 2.2: ders.seriSahne = 'seriTrafik' (KIRMIZI/YESIL/SARI).
-  el.src = 'sahne:' + (typeof ders.seriSahne === 'string' ? ders.seriSahne : 'seri');
+  el.src = 'sahne:' + ad;
   el.load();
-  const dugme = document.getElementById('seriOynat');
-  const cubuk = document.getElementById('seriCubuk');
+  const dugme = document.getElementById(on + 'Oynat');
+  const cubuk = document.getElementById(on + 'Cubuk');
   /* 1.1'deki oynatıcıyla aynı dil (video-player.js): sarı düğme "Video Oynat / Videoyu Durdur";
      bir kez oynamış video durunca sol üstte küçük "Durdu" + hafif karartma (video-player.css .vp-durdu). */
-  const cerceve = document.getElementById('seriCerceve');
+  const cerceve = document.getElementById(on + 'Cerceve');
   const boya = () => {
     dugme.textContent = el.paused ? (el.ended ? '↺ Tekrar İzle' : '▶ Video Oynat') : '⏸ Videoyu Durdur';
     cerceve.classList.toggle('vp-oynuyor', !el.paused);
@@ -257,8 +366,8 @@ function seriSahneKur() {
   el.addEventListener('timeupdate', () => { if (el.duration) cubuk.value = Math.round(el.currentTime / el.duration * 1000); });
   cubuk.addEventListener('input', () => { if (el.duration) el.currentTime = cubuk.value / 1000 * el.duration; });
   // Büyüt/küçült: 1.1'deki video oynatıcının düğmesiyle aynı (Fullscreen API, kutu tam ekrana).
-  const kutu = document.querySelector('.seri-sahne-kutu');
-  const buyut = document.getElementById('seriBuyut');
+  const kutu = cerceve.closest('.seri-sahne-kutu');
+  const buyut = document.getElementById(on + 'Buyut');
   const tamMi = () => (document.fullscreenElement || document.webkitFullscreenElement) === kutu;
   const boyaBuyut = () => {
     buyut.querySelector('use').setAttribute('href', tamMi() ? '#icon-collapse' : '#icon-expand');
@@ -352,14 +461,17 @@ function gorevHtml(g, i) {
     </li>`;
 }
 
+/* Yetişkin kartı 3–4 madde (tests/test-ders-butunluk.mjs denetler); cümle sayıyı söyler. */
+const YETISKIN_SAYI = { 3: 'üçünü', 4: 'dördünü' };
 function senYapHtml() {
+  const kac = YETISKIN_SAYI[lessonData.yetiskinKarti.length] || 'hepsini';
   const yetiskin = `
-    <p class="step-card-desc">Bu kart çocuğa değil, yanındaki büyüğe yazıldı; AI ve internet gerekmez. Cevabı söylemeyin, şu üçünü sırayla sorun:</p>
+    <p class="step-card-desc">Bu kart çocuğa değil, yanındaki büyüğe yazıldı; AI ve internet gerekmez. Cevabı söylemeyin, şu ${kac} sırayla sorun:</p>
     <ol class="l13-liste">${lessonData.yetiskinKarti.map(s => `<li>${s}</li>`).join('')}</ol>`;
   return `
     <div class="quiz-box">
       <strong style="display:flex; align-items:center; gap:8px;"><svg class="icon"><use href="#icon-clipboard"/></svg>SEN YAP</strong>
-      <p class="step-card-desc" style="margin-top:6px;">Her görevde: Arduino IDE'de kodu değiştir → <strong>Yükle</strong> → LED'lerine bak.</p>
+      <p class="step-card-desc" style="margin-top:6px;">${metin('senYapNotu', 'Her görevde: Arduino IDE\'de kodu değiştir → <strong>Yükle</strong> → LED\'lerine bak.')}</p>
       <ol class="l14-gorevler">${lessonData.senYap.map(gorevHtml).join('')}</ol>
     </div>
     ${acilirKutu('yetiskinBody', 'icon-brain', 'Yanındaki yetişkine', yetiskin)}`;
@@ -461,10 +573,15 @@ function devreyeGotur() {
   vurgula(document.querySelector('#wd-guide:not([hidden]), #wd-done:not([hidden])'));
 }
 
+/* usbKapilari (genel veri alanı; plan §6.1, §8.3; RK A-10): kart Adım 5'ten sonra powerbank'la sürdüğü dersler (8.2, 9.1)
+   bilgisayarsız sürer, kapılar orada kilitlenmemeli. Alan YOKSA hep true (yalnız 3–8 değil: engel bugün her adımda USB'ye
+   bakıyor), yani ifadeler bugünküne indirgenir. */
+function usbGerek(n) { return !Array.isArray(ders && ders.usbKapilari) || ders.usbKapilari.indexOf(n) !== -1; }
+
 const READY_WHEN = {
   2: () => LessonEngine.materialsReadyFlag,
-  3: () => UsbLink.connected() && devreKuruldu(),
-  4: () => UsbLink.connected() && yuklemeUygulandi,
+  3: () => (!usbGerek(3) || UsbLink.connected()) && devreKuruldu(),
+  4: () => (!usbGerek(4) || UsbLink.connected()) && kutuphaneTamam() && yuklemeUygulandi,
   7: () => senYapTamam(),
   8: () => LessonEngine.quizPassed
 };
@@ -490,20 +607,102 @@ function basaDon() {
   kimlik = Dersler.sayfadaki();
   lessonData = Dersler.veri(kimlik);
   ders = Object.assign({}, lessonData.ders, { no: kimlik.no, modul: kimlik.modul, ad: kimlik.ad, rozet: kimlik.rozet });
+  /* Eklenti (ders.eklenti): kayıtlı değilse konsola yazılır, ders eklentisiz (bugünkü yol) açılır. Eklentinin metinleri
+     varsayılandır: veri her zaman üstün (anahtar anahtar). Birleşmiş metinler dışa: ders-ekler.js mucitMetni() ham veriyi
+     değil bunu okur (ders, verinin SIĞ kopyası; birleştirme ham veriye yansımaz). */
+  E = ders.eklenti ? (DersSira.eklentiler[ders.eklenti] || null) : null;
+  if (ders.eklenti && !E) console.error('ders-sira.js: "' + ders.eklenti + '" eklentisi yüklenmemiş (betiği ders-sira.js\'ten önce gelmeli).');
+  api = { ders, lessonData, metin, karta, vurgula, tazele: () => { LessonEngine.refreshGates(); updateReadyGlow(); } };
+  if (E && E.metinler) ders.metinler = Object.assign({}, E.metinler, ders.metinler || {});
+  DersSira.metinler = ders.metinler || {};
   const sonraki = Dersler.sonrakiBilgi(kimlik);   // son derste portala döner
 
   const usb = () => UsbLink.connected() || UsbLink.gateMessage();
+
+  const odakHam = {
+    3: {
+      // usbSonda (devam dersleri): önce rehber, kablo en son.
+      sira: ders.usbSonda ? [
+        { s: '#wd-guide, #wd-done', bitti: devreKuruldu },
+        { s: '#usbTak', bitti: '.is-on' }
+      ] : [
+        { s: '#usbTak', bitti: '.is-on' },
+        { s: '#wd-guide, #wd-done', bitti: devreKuruldu }
+      ],
+      daha: ['.pin-map', '#wd-prev', '#wd-next']
+    },
+    4: {
+      sira: (ders.kutuphane ? [{ s: '#beyan-kutuphane', kutu: '#kutuphaneKart', bitti: '[disabled]' }] : []).concat([
+        { s: '#interactiveArea .ai-prompt-btn:not(.yukleme-onay):not(.beyan)' },
+        { s: '#yuklemeOnayBtn', kutu: '#yuklemeKart', bitti: '[disabled]' }
+      ])
+    },
+    6: {
+      rehber: ['.ctl-line'],
+      daha: ['[data-step-card]', '#interactiveArea .ai-prompt-btn', '.pin-map']
+    },
+    7: {
+      sira: lessonData.senYap.map(g => ({ s: '#gorev-' + g.id, bitti: '.is-done' })),
+      daha: ['.pin-map']
+    }
+  };
+  const gates = {
+    2: () => LessonEngine.materialsReadyFlag ||
+         "Önce malzemelerini hazırlayıp 'Malzemeleri Hazırladım!' butonuna basmalısın!",
+    3: () => {
+      // usbSonda: kablo kurulumun son işi, kapı önce devreye bakar.
+      if (ders.usbSonda && !devreKuruldu()) return ders.kurKapisi;
+      if (usbGerek(3) && !UsbLink.connected()) return UsbLink.gateMessage();
+      if (!devreKuruldu()) return ders.kurKapisi;
+      return true;
+    },
+    4: () => {
+      if (usbGerek(4) && !UsbLink.connected()) return UsbLink.gateMessage();
+      if (!kutuphaneTamam())
+        return metin('kutuphaneKapisi', "Önce kütüphaneyi kur: videoyu izle, Arduino IDE'de aynısını yap, sonra <strong>Kurdum</strong>'a bas.");
+      if (!yuklemeUygulandi)
+        return metin('yuklemeKapisi', "Kodu Arduino IDE'de karta yükle, sonra <strong>Yükledim, uyguladım</strong> düğmesine bas. LED'ler yanmasa da olur — onlara Adım 5'te bakacağız.");
+      return true;
+    },
+    5: () => usbGerek(5) ? usb() : true,
+    6: () => usbGerek(6) ? usb() : true,
+    7: () => {
+      if (usbGerek(7) && !UsbLink.connected()) return UsbLink.gateMessage();
+      if (!senYapTamam()) return "SEN YAP görevlerinin hepsini (" + lessonData.senYap.length + ") dene.";
+      return true;
+    },
+    8: () => (usbGerek(8) && !UsbLink.connected()) ? UsbLink.gateMessage()
+         : (LessonEngine.quizPassed || "Lütfen önce mini sınavı doğru cevaplayın!")
+  };
+  /* Eklenti kancaları (ders.eklenti): kapı, hazır ve odak adım başına sarılır; eklenti yoksa nesneler bugünküyle aynı. */
+  if (E) {
+    const K = (E.kapilar && E.kapilar(api)) || {};
+    Object.keys(K).forEach((n) => { gates[n] = ((v, f) => () => f(v))(gates[n] || (() => true), K[n]); });
+    const H = (E.hazir && E.hazir(api)) || {};
+    Object.keys(H).forEach((n) => { READY_WHEN[n] = ((v, f) => () => f(v))(READY_WHEN[n] || (() => false), H[n]); });
+    const O = (E.odak && E.odak(api)) || {};
+    Object.keys(O).forEach((n) => {
+      const once = O[n].once || [];
+      if (odakHam[n]) odakHam[n].sira = once.concat(odakHam[n].sira || []); else odakHam[n] = { sira: once };
+    });
+  }
 
   LessonEngine.init({
     nextLesson: { href: sonraki.href, label: sonraki.label },
     xpPrefix: kimlik.on,
     ledSirasi: ders.ledSirasi,   // Koda Tıkla kart sahnesi LED rengini buradan alır
-    // "Olmadı" hata sahneleri: modülde LED/direnç hazır (1.6, 2.2) → devre hataları yok.
-    hataSahneleri: (ders.trafikModulu ? [] : ['reversed', 'short', 'noresistor']).concat(ders.seriSahne ? ['baud'] : []),
+    // "Olmadı" hata sahneleri: veride yazılıysa o (6.1+: dize kimlik ya da nesne, lesson-engine.js);
+    // yoksa türetilir: modülde LED/direnç hazır (1.6, 2.2) → devre hataları yok.
+    hataSahneleri: ders.hataSahneleri ||
+      (ders.trafikModulu ? [] : ['reversed', 'short', 'noresistor']).concat(ders.seriSahne ? ['baud'] : []),
+    seriDogru: ders.seriDogru,       // seri hata kartının doğrusu dersin kendi satırı ({sayi})
+    metinler: ders.metinler || {},   // LED'e özgü metinlerin derse göre karşılığı (plan §6.3)
+    hizSiniri: ders.hizSiniri,       // robot dersleri: Koda Tıkla kadranının sınır çizgisi (7.x 70, 8.x/9.x 20; yoksa yok)
     // Kaldığın yerden devam: geçilen adımların sahnesi geri gelir.
     devamHazirla: function (enIleri) {
       if (enIleri > 3) { UsbLink.geriYukle(); if (wiring) wiring.setStep(wiring.stepCount() - 1); }
-      if (enIleri > 4) yuklemeUygulandi = true;
+      if (enIleri > 4) { yuklemeUygulandi = true; kutuphaneKuruldu = true; }
+      if (E && E.devam) E.devam(enIleri, api);
     },
     quizStorageKey: kimlik.quizAnahtari,   // cevap hash'lerinin tuzu da bu
     materials: lessonData.materials,
@@ -516,56 +715,16 @@ function basaDon() {
     quizCelebrateSub: lessonData.quizCelebrateSub,
     ledCheck: lessonData.ledCheck,
     helpPrompt: lessonData.helpPrompt,
-    odak: dahaSuz({
-      3: {
-        sira: [
-          { s: '#usbTak', bitti: '.is-on' },
-          { s: '#wd-guide, #wd-done', bitti: devreKuruldu }
-        ],
-        daha: ['.pin-map', '#wd-prev', '#wd-next']
-      },
-      4: {
-        sira: [
-          { s: '#interactiveArea .ai-prompt-btn:not(.yukleme-onay)' },
-          { s: '#yuklemeOnayBtn', kutu: '#yuklemeKart', bitti: '[disabled]' }
-        ]
-      },
-      6: {
-        rehber: ['.ctl-line'],
-        daha: ['[data-step-card]', '#interactiveArea .ai-prompt-btn', '.pin-map']
-      },
-      7: {
-        sira: lessonData.senYap.map(g => ({ s: '#gorev-' + g.id, bitti: '.is-done' })),
-        daha: ['.pin-map']
-      }
-    }),
-    gates: {
-      2: () => LessonEngine.materialsReadyFlag ||
-           "Önce malzemelerini hazırlayıp 'Malzemeleri Hazırladım!' butonuna basmalısın!",
-      3: () => {
-        if (!UsbLink.connected()) return UsbLink.gateMessage();
-        if (!devreKuruldu()) return ders.kurKapisi;
-        return true;
-      },
-      4: () => {
-        if (!UsbLink.connected()) return UsbLink.gateMessage();
-        if (!yuklemeUygulandi)
-          return "Kodu Arduino IDE'de karta yükle, sonra <strong>Yükledim, uyguladım</strong> düğmesine bas. LED'ler yanmasa da olur — onlara Adım 5'te bakacağız.";
-        return true;
-      },
-      5: usb,
-      6: usb,
-      7: () => {
-        if (!UsbLink.connected()) return UsbLink.gateMessage();
-        if (!senYapTamam()) return "SEN YAP görevlerinin hepsini (" + lessonData.senYap.length + ") dene.";
-        return true;
-      },
-      8: () => !UsbLink.connected() ? UsbLink.gateMessage()
-           : (LessonEngine.quizPassed || "Lütfen önce mini sınavı doğru cevaplayın!")
-    },
+    odak: dahaSuz(odakHam),
+    gates: gates,
     onBlocked: function (adim) {
-      if (window.UsbLink && !UsbLink.connected()) { UsbLink.focusGate(); return; }
+      // Eklenti işlediyse (ör. eksik beyan kartına götürdü) başka bir şey yapılmaz.
+      if (E && E.engel && E.engel(adim, api)) return;
+      // usbSonda: devre bitmeden kablo kutusuna değil devreye götür (kapı 3 ile aynı sıra).
+      if (ders.usbSonda && adim === 3 && !devreKuruldu()) { devreyeGotur(); return; }
+      if (window.UsbLink && !UsbLink.connected() && usbGerek(adim)) { UsbLink.focusGate(); return; }
       if (adim === 3 && !devreKuruldu()) devreyeGotur();
+      else if (adim === 4 && !kutuphaneTamam()) karta('kutuphaneKart');
       else if (adim === 4 && !yuklemeUygulandi) karta('yuklemeKart');
       else if (adim === 7 && !senYapTamam()) gorevlereGotur();
     },

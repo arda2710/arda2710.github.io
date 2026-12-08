@@ -1,0 +1,257 @@
+/* Ders 6.2 — Kumanda Koluyla LED Parlaklığı.
+   Kaynak: github.com/ozgur79/01_deneyapGiris_dk → dk0070_joystickLedParlaklik/ders.md + .ino
+   (haritada portal_ders 6.2, ✅; Test-Gunlugu: kullanıcı bildirimiyle çalıştı). Modül 6'nın ikinci dersi.
+   Devre: 6.1'in son hâli yerinde kalır (3.1'in LED + buton devresi; kumanda kolu I2C kablosuyla bağlı).
+   Rehber yalnız yeni işi kurar: güç kes → LED kablosunun KART ucu D9'dan MI'ya (kodda D5). LED tarafındaki
+   ucu yerinde kalır (dk §4.2): wiring-diagram.js eskiPin. Kolun yeri ve kadraj wiring-diagram.js'te tek yerde.
+   Kod dk .ino'nun 1-6 ve 26-58. satırları (değişen satır yok). Açıklamalar dk §5 tablosundan, sınav dk §7'den;
+   uyarlananlar .superpowers/sdd/2026-10-19-yeni-dersler-6-9/task-2-talimat-6-2.md §3 tablosunda.
+   Kimlik (numara, modül, ad, rozet adı, anahtarlar, sıradaki ders) assets/js/dersler.js'te. */
+window.LESSON_DATA_6_2 = {
+  "ders": {
+    "rozetAlt": "Deneyap Atölyem - LED Parlaklığı dersini başarıyla tamamladın! Kolun sayısı artık LED'in ışığını ayarlıyor.",
+    "kutlamaAlt": "Ders 6.2 tamamlandı: kolu ittikçe LED parladı!",
+    "buton": true,
+    "ledSirasi": [
+      { "pin": "D5", "renk": { "kapali": "#7A2A24", "yanik": "#FF3B26", "isik": "#FF5A45" } }
+    ],
+    "//kumanda": "Kumanda kolu düzeni 6.1'deki gibi; kolun yeri ve kadraj wiring-diagram.js'te TEK yerde (KOL_SECILEN, kol paneli SECIM.md; sabit kadraj task-1e-kadraj.md). Bu ders kolun itildiği YÖNÜ göstermez (dk0070 §6: ileri yönünü fiziksel deneyle doğrula): yanEksen yok.",
+    "kumanda": {},
+    "kurulacak": ["guc", "kablo-d5"],
+    "eskiPin": "D9",
+    "usbSonda": true,
+    "//desen": "Kodun loop()'u şemada (kod yüklü, kablo takılı): kol bırakılmış, sonra yönsüz itik. y kolun GERÇEK aralığından örnek (kol-paneli/eksen.md, orta güven: ortası ≈ 505-512, ucu ≈ 765; 765'in üstü yazılmaz). parlak = DersModel.kolParlaklik(y): tests/test-modul6.mjs denetler, elle değiştirme. Adım 5 sahnesi (seriParlaklik) aynı y'leri buradan okur.",
+    "desen": [
+      { "yanik": [], "basili": false, "kol": "orta", "y": 512, "parlak": 0, "ms": 1400 },
+      { "yanik": [0], "basili": false, "kol": "itik", "y": 600, "parlak": 31, "ms": 700 },
+      { "yanik": [0], "basili": false, "kol": "itik", "y": 700, "parlak": 85, "ms": 700 },
+      { "yanik": [0], "basili": false, "kol": "itik", "y": 760, "parlak": 116, "ms": 1400 }
+    ],
+    "kodNotu": "Yeni olanlar: <code>map</code> bir sayı aralığını başka bir aralığa çevirir, <code>analogWrite</code> LED'e parlaklık uygular.",
+    "seriSahne": "seriParlaklik",
+    "seriDogru": ["Y Ekseni: {sayi} | LED parlaklik: {sayi}", "Y Ekseni: {sayi} | LED parlaklik: {sayi}"],
+    "//hataSahneleri": "Sıra: önce bu dersin tek fiziksel değişikliğinin hataları (kablo D9'da kaldı, MI yerine MC), sonra seri hız. Resimler ASIL SAHNENİN kırpımı (Kurallar; 6.1'in i2c-fis kalıbı): tools/hata-kablo-kirp.mjs Adım 3'ün kurulu devresini (Type-C takılı) kırpar; doğru = sahnenin kendisi, yanlış = tek fark kablonun kart ucu (d9kaldi: D9'da; mimc: MC'de). kirpim sahne birimiyle kutu (x, y, en, boy), isaret kutuya göre (0..1): doğruda MI'nın altındaki delik, yanlışta kablonun yanlış ucu. İkisi de araçtan; tests/test-modul6.mjs sahneyle karşılaştırır.",
+    "hataSahneleri": [
+      { "id": "d9kaldi", "tur": "foto",
+        "check": "LED'e giden kablonun kart ucu <strong>MI</strong>'da mı?",
+        "fix": "Kod LED'i D5'ten yakar; kartta D5'in yazısı MI. Kablo D9'da kalırsa LED tepki vermez. Type-C kabloyu karttan çıkar, kablonun kart ucunu kartın alt kenarında MI yazan pinin altındaki boş deliğe taşı, sonra Type-C kabloyu yeniden tak.",
+        "isaret": { "yanlis": [0.2069, 0.1768], "dogru": [0.4292, 0.8232] },
+        "kirpim": [90.694, 23.89, 346.502, 238.22] },
+      { "id": "mimc", "tur": "foto",
+        "check": "Kablo <strong>MI</strong>'da mı, yanındaki MC'de değil mi?",
+        "fix": "MI ile MC yan yana. Kodun LED'i yaktığı D5'in kartta yazısı MI; MC değil. Type-C kabloyu karttan çıkar, kablonun kart ucunu MI yazan pinin altındaki boş deliğe al, sonra Type-C kabloyu yeniden tak.",
+        "isaret": { "yanlis": [0.4465, 0.5765], "dogru": [0.5535, 0.5765] },
+        "kirpim": [159.7, 162.924, 144, 99] },
+      "baud"
+    ],
+    "metinler": {
+      "kopyalandi": "Kod panoya kopyalandı!",
+      "yuklemeNotu": "Yükleyince LED sönük kalabilir: kol bırakılmışken parlaklık 0 olur. Kolla parlatmayı <strong>Adım 5</strong>’te birlikte deneyeceğiz.",
+      "yuklemeKapisi": "Kodu Arduino IDE'de karta yükle, sonra <strong>Yükledim, uyguladım</strong> düğmesine bas. LED sönük kalsa da olur: Adım 5'te kolla parlatacağız.",
+      "senYapNotu": "Her görevde: Arduino IDE'de kodu değiştir → <strong>Yükle</strong> → kolu it, LED'e ve Seri Monitör'e bak.",
+      "duzeldi": "Düzeldi, LED şimdi parlıyor →",
+      "yardimBaslik": "LED parlamıyor",
+      "gucYok": "Son iş: Type-C kablonun iki ucunu da tak (aşağıdaki kutu). Kart güç alınca LED'i yeni pininden yakabilir.",
+      "devreTamam": "Kablo yerinde!",
+      "mucitFoto": "Kolu itip LED'i parlatırken bir fotoğraf çek; rozetinin yanında dursun."
+    },
+    "pinBaslik": "MI pinini kartta bulamıyor musun?",
+    "pinAciklama": "Kartın <strong>alt</strong> kenarında, USB-C girişi solda dururken soldan: GND, 3V3, SD, SC, MC, <strong>MI</strong>. Kodda D5 denen pinin kartta yazısı <strong>MI</strong>; hemen solundaki <strong>MC</strong> değil. D9 kartın <strong>üst</strong> kenarında.",
+    "kurKapisi": "Kabloyu taşı: <strong>Hadi kuralım</strong>'a bas, her adımda kendi tezgahında aynısını yap. Type-C kabloyu en son takacaksın.",
+    "bosBaslik": "Ders 6.1'in devresi yerinde. Şimdi LED kablosunun kart ucunu D9'dan MI'ya taşıyacağız.",
+    "bosIpucu": "▶ <strong>Hadi kuralım</strong>’a bas: önce Type-C kabloyu çıkar, sonra kabloyu taşı.",
+    "bosNot": " Kumanda kolu, buton ve LED yerinde kalsın: yalnız bir kablonun ucu yer değiştirecek.",
+    "bitisKontrol": "Kartında eski kod duruyorsa LED kolla parlamaz. Yeni kodu bir sonraki adımda yükleyeceksin."
+  },
+  "materials": {
+    "icon": "icon-box",
+    "items": [
+      "Deneyap Mini v2 Kartı",
+      "Type-C USB Kablosu",
+      "Deneyap Kumanda Kolu (I2C kablosuyla karta bağlı kalır)",
+      "Ders 3.1'in breadboard devresi: LED, 220 ohm direnç, buton, kablolar (yerinde kalır)"
+    ],
+    "note": "Bu derste yalnız <strong>bir kablonun ucu</strong> yer değiştirecek: LED'e giden kablonun kart ucu. LED, direnç, buton ve kumanda kolu yerinde kalsın.",
+    "readyMessage": "Harika! Malzemelerin hazır."
+  },
+  "helpPrompt": "Deneyap Mini v2 kartımda harici bir LED var: uzun bacağına giden kabloyu karttaki D9'dan MI yazan pine (kodda D5) taşıdım, kısa bacağı 220 ohm direnç üzerinden GND'ye bağlı. Deneyap Kumanda Kolu karta I2C kablosuyla, kart bilgisayara Type-C USB kablosuyla bağlı. Kodda Deneyap_KumandaKolu.h var; loop()'ta yRead() ile Y okunuyor, ileri önce 0 yapılıyor, Y 540'tan büyükse map(yEkseni, 540, 1020, 0, 255) ile parlaklığa çevriliyor, 10'dan küçükse 0 oluyor, analogWrite o parlaklığı LED'e uyguluyor; Seri Monitör'e 115200 hızında 'Y Ekseni: ' ve ' | LED parlaklik: ' etiketleriyle iki sayı yazılıyor. Ama beklediğim gibi olmuyor. Bana yardım et ama hepsini birden anlatma: her seferinde TEK bir soru sor, cevabımı bekle, sonra bir sonraki adıma geç. Bana pin numarası ya da bağlantı tarifi verme. Kontrol edilecekler şunlar olabilir: kod derlenmiyor ve Deneyap_KumandaKolu.h bulunamadı diyorsa kütüphane bu bilgisayarda kurulu değildir (soldaki kitap simgesi, Kütüphane Yöneticisi, Deneyap Kumanda Kolu, Kur); Seri Monitör boşsa kod doğru karta ve porta yüklenmiş mi, Seri Monitör açık ve 115200'de mi; Y hiç değişmiyorsa I2C kablosunun iki ucu da soketine tam oturmuş mu; Y değişiyor ama parlaklık hep 0 ise Y 540'ı geçiyor mu, kol öbür yöne itilince geçiyor mu; parlaklık 0'dan büyük ama LED sönükse kablonun kart ucu hâlâ D9'da ya da yanındaki MC'de mi, LED'in yönü, direnç ve GND doğru mu; kol bırakılınca LED sönmüyorsa ileri = 0 satırı loop()'un başında mı; kod hiç yüklenmiyorsa Araçlar > Kart'ta Deneyap Mini v2, Araçlar > Port'ta bir port seçili mi, kablo veri kablosu mu. Bana kısa cümlelerle, yaşıma uygun ve sabırlı bir dille anlat.",
+  "ledCheck": {
+    "question": "Kolu bir yöne ittikçe LED yavaş yavaş parlıyor, bırakınca sönüyor mu?",
+    "yesLabel": "Evet, LED parlıyor!",
+    "noLabel": "Hayır, olmadı",
+    "successText": "<strong>Harika!</strong> Kolun sayısı LED'in parlaklığına dönüştü. Seri Monitör'de iki sayıyı birlikte izle: Y büyüdükçe <strong>LED parlaklik</strong> da büyüyor mu? Şimdi İleri'ye bas ve kodu keşfet.",
+    "fixesIntro": "<strong>Olur böyle, hiç sorun değil.</strong> Önce Seri Monitör'deki iki sayıya bak, sonra sırayla:",
+    "fixes": [
+      { "icon": "wrench", "title": "Kod derlenmedi mi (kırmızı hata yazısı)?",
+        "text": "Kumanda kolunun kütüphanesi bu bilgisayarda kurulu değil: Ders 6.1'deki gibi <strong>Kütüphane Yöneticisi</strong>'nden <strong>Deneyap Kumanda Kolu</strong>'nu kur, sonra kodu yeniden yükle." },
+      { "icon": "search", "title": "Seri Monitör boş mu?",
+        "text": "Kodu bu karta ve doğru porta yüklediğini, sonra Seri Port Ekranı'nı açtığını kontrol et. Kartta başka bir kod varsa <code>Y Ekseni:</code> çıkmaz." },
+      { "icon": "plug", "title": "Y sayısı hiç değişmiyor mu?",
+        "text": "Kolu her yöne it: Y yalnız bazı yönlerde değişir. Hiçbir yönde değişmiyorsa Type-C kabloyu karttan çıkar, I2C kablosunun iki fişini de (kartta ve kumanda kolunun altında) sonuna kadar it, sonra Type-C kabloyu yeniden tak." },
+      { "icon": "search", "title": "Y değişiyor ama <code>LED parlaklik</code> hep 0 mı?",
+        "text": "Parlaklık yalnız Y <strong>540'ı geçince</strong> artar. Kolu öbür yöne de it: Y hangi yönde 540'ı geçiyor? Parlaklık 10'dan küçük çıkarsa kod onu da 0 yapar." },
+      { "icon": "plug", "title": "Parlaklık 0'dan büyük ama LED sönük mü?",
+        "text": "Kod çalışıyor, sorun devrede. Yukarıdaki ilk iki karta bak: kablonun kart ucu MI'da mı? Sonra LED'in uzun bacağı kablonun sütununda mı, 220 ohm direnç ve GND kablosu yerinde mi?" },
+      { "icon": "wrench", "title": "Kolu bırakınca LED sönmüyor mu?",
+        "text": "Kodda <code>ileri = 0;</code> satırı <code>loop()</code>'un başında mı? Silindiyse ya da yeri değiştiyse önceki parlaklık kalabilir." },
+      { "icon": "wrench", "title": "Kod yüklenmiyor mu?",
+        "text": "Üstteki kart kutusunda <strong>Deneyap Mini v2</strong>, alttaki çubukta bir <strong>COM</strong> portu yazıyor mu? Kablon veri aktaran bir kablo mu?" }
+    ]
+  },
+  "quizCelebrateSub": "6 sorunun hepsini doğru bildin. Rozetin çok yakın!",
+  "stepsData": [
+    { "title": "Adım 1: Hedefi Gör",
+      "desc": "Ders 6.1'de kolun sayısını Seri Monitör'de gördün. Şimdi aynı sayı LED'in <strong>ne kadar</strong> yanacağına karar verecek. Ders 3.1'deki buton LED'i yalnız yakıp söndürüyordu; bu derste ekranda iki sayı göreceksin: kolun sayısı ve LED'e giden <strong>parlaklık</strong>." },
+    { "title": "Adım 2: Malzemeleri Topla",
+      "desc": "Kart, Type-C kablo, I2C kablosuyla bağlı <strong>kumanda kolu</strong> ve Ders 3.1'in LED devresi. Hepsi tezgahında yerinde kalsın; bu derste yalnız bir kablonun ucu yer değiştirecek. Hazırsan 'Malzemeleri Hazırladım!' butonuna bas." },
+    { "title": "Adım 3: Kabloyu Taşı",
+      "desc": "<strong>Hadi kuralım</strong>'a bas: önce kartın kablosunu çıkaracaksın, sonra LED'e giden kablonun kart ucunu D9'dan MI'ya (kodda D5) taşıyacaksın. Type-C kabloyu en son takacaksın.",
+      "//aiHelp": "Ekranda GÖRÜNMEZ: yalnız site içi AI yardımcısına giden adım notu (tools/ai-promptlar.mjs → sunucu). Türün genel 'devre' cümlesi her parça için “Taktım” der; bu derste rehberin ilk düğmesi “Çıkardım”. Boy bütçesi: sunucunun bu adımdaki ilk mesajı ≤ 1300 karakter (mesajlar_test.ts). Metin Arda onayına bağlı.",
+      "aiHelp": "Önceki dersin devresi yerinde kalıyor. Bu derste rehberin düğmeleri farklı: kartın kablosunu çıkarınca “Çıkardım”a, LED kablosunun kart ucunu D9'dan MI'ya (kodda D5) taşıyınca “Taktım”a basıyorum." },
+    { "title": "Adım 4: Kodu Yükle",
+      "desc": "Kütüphaneyi Ders 6.1'de kurdun, yeniden kurman gerekmez. Kodu kopyala, Arduino IDE'de karta yükle." },
+    { "title": "Adım 5: Kolu İt, LED'e Bak",
+      "desc": "Seri Port Ekranı'nı aç (hız 115200). Önce kolu bırakılmış hâlde izle, sonra Ders 6.1'de sayıyı büyüttüğün yöne yavaşça it ve bırak. LED'e ve iki sayıya birlikte bak: <strong>Y Ekseni</strong> ve <strong>LED parlaklik</strong>." },
+    { "title": "Adım 6: Kodu Keşfet",
+      "desc": "<code>if</code> Y'nin 540'ı geçip geçmediğine bakar, <code>map</code> sayıyı 0–255 aralığına çevirir, <code>analogWrite</code> o parlaklığı LED'e uygular. Koda satır satır tıklayarak gör." },
+    { "title": "Adım 7: Sen Yap",
+      "desc": "Şimdi kodu sen değiştireceksin. Üç görev var; her birini Arduino IDE'de dene, karta yükle, kolu it; LED'e ve Seri Monitör'e bak." },
+    { "title": "Adım 8: Sınavı Geç",
+      "desc": "6 soru. Dersi tamamlamak için hepsini doğru bilmen gerekiyor; yanlış cevapta tekrar deneyebilirsin." },
+    { "title": "Adım 9: Rozetini Al",
+      "desc": "Tebrikler! Ders 6.2'yi tamamladın. Merak ettiklerini <strong>AI Yoldaşına Sor</strong> butonuyla düşünerek keşfedebilirsin." }
+  ],
+  "wiringSteps": [
+    "Type-C kablonun karttaki ucunu çıkar: kart güçsüz kalsın.",
+    "LED'e giden kablonun kart ucunu D9'dan çıkar, kartın alt kenarında MI yazan pinin altındaki boş deliğe tak. LED tarafındaki ucu yerinde kalsın."
+  ],
+  "//wiringGuide": "Sıra wiring-diagram.js ile aynı: guc (Çıkardım, GUC_ADIMI), kablo-d5 (Taktım; eskiPin: eski D9 kablosu bu adımda gizlenir, yeni kablonun LED ucu eskisinin deliğinde).",
+  "wiringGuide": [
+    { "ad": "Güç", "adim3": ["usb"], "xray": false,
+      "neden": "Kablo takıp çıkarırken kart çalışmasın: önce enerjiyi kes.",
+      "nereye": "Type-C kablonun <b>karttaki</b> ucunu çıkar. Bilgisayardaki ucu takılı kalabilir.",
+      "kontrol": "Karttaki <b>GÜÇ</b> ışığı söndü mü?" },
+    { "ad": "LED kablosu: D9 → MI", "adim3": ["jumper", "kart"], "xray": false,
+      "neden": "Bu derste kod LED'i <b>D5</b>'ten yakar; kartta D5'in yazısı <b>MI</b>. Kablo D9'da kalırsa LED tepki vermez.",
+      "nereye": "LED'e giden kablonun yalnız <b>kart ucunu</b> taşı: <b>D9</b>'dan çıkar, kartın <b>alt</b> kenarında <b>MI</b> yazan pinin altındaki boş deliğe tak. LED tarafındaki ucu yerinde kalsın.",
+      "kontrol": "Kart ucu MI'da mı, yanındaki MC'de değil mi? Öbür uç hâlâ LED'in uzun bacağının sütununda mı?" }
+  ],
+  "senYap": [
+    { "id": "esik",
+      "gorev": "<code>if (yEkseni > 540)</code> eşiğini değiştirmeden önce LED'in hangi noktada yanmaya başlayacağını tahmin et. Eşiği değiştirdiğinde <code>map</code> satırının giriş alt sınırını da aynı yeni değere getir; Y ve parlaklık sayılarını birlikte izle, tahmininle karşılaştır.",
+      "ipucu": "540 iki yerde yazılı: <code>if</code> satırında ve <code>map</code> satırının ilk sayısında. İkisini birlikte değiştir. Eşiği, kolu sonuna kadar itince ekranda gördüğün en büyük Y'den küçük seç; yoksa LED hiç yanmaz.",
+      "tip": "gozlem", "secenekler": ["Tahminim tuttu", "Tahminim tutmadı"] },
+    { "id": "kucuk",
+      "gorev": "<code>if (ileri &lt; 10)</code> satırındaki küçük değer sınırını değiştir. <code>analogWrite</code> ve <code>Serial.println(ileri)</code> satırlarına dokunmadan kısık ışığın ne zaman sıfıra döndüğünü gözlemle.",
+      "ipucu": "Yalnız <code>10</code>'u değiştir. Kolu çok yavaş it ve bırak: <code>LED parlaklik</code> sayısı 0'dan hangi sayıya atlıyor?",
+      "tip": "yaptim", "etiket": "Gözledim" },
+    { "id": "xeksen",
+      "gorev": "Ders 6.1'de gördüğün <code>xRead()</code> çağrısını kullanarak X eksenini yeni giriş yap. Hangi satırın <strong>ölçtüğünü</strong>, hangisinin <strong>aralığı çevirdiğini</strong>, hangisinin <strong>LED'e uyguladığını</strong> göster. Yalnız kodu değiştir, kablolara dokunma.",
+      "ipucu": "Yalnız <code>yRead()</code>'i <code>xRead()</code> yap; değişkenin adına dokunma. Seri Monitör yine <code>Y Ekseni:</code> yazar ama sayı artık X'in. Kolu her yöne it: LED hangi yönde parlıyor?",
+      "tip": "yaptim", "etiket": "X ile denedim" }
+  ],
+  "yetiskinKarti": [
+    "Kod derlendi ve yüklendi mi; Seri Monitör'de iki sayı görünüyor mu?",
+    "Kolu her yöne ittiğinizde Y değeri bir yönde 540'ı, parlaklık değeri 0'ı geçiyor mu?",
+    "İki sayı değiştiği hâlde LED sönükse D5 (kartta MI) bağlantısı, LED'in yönü, direnç ve GND, Adım 3'teki şemayla aynı mı?"
+  ],
+  "merakKosesi": {
+    "baslik": "Merak Köşesi: Neden her turda 0?",
+    "sahne": [
+      { "tip": "kod", "kod": "ileri = 0;", "vurgu": "0", "ms": 3600,
+        "yazi": "Her turun başında parlaklık önce <strong>0</strong> olur." },
+      { "tip": "kod", "kod": "if (yEkseni > 540) {", "vurgu": "540",
+        "yazi": "Y 540'ı geçmezse <code>ileri</code> 0 kalır: kolu bırakınca LED söner." },
+      { "tip": "kod", "kod": "ileri = map(yEkseni, 540, 1020, 0, 255);", "vurgu": "1020",
+        "yazi": "Kolu sonuna kadar it: Y 1020'ye ulaşıyor mu?" }
+    ],
+    "metin": "Kod her turda önce <code>ileri</code>'yi 0 yapar, sonra Y'ye bakar: <strong>önce ölç, sonra karar ver, sonra LED'e uygula</strong>. Bu satır silinirse Y 540'ın altına inince önceki parlaklık kalabilir. 540 eşiği, 540–1020 aralığının 0–255'e çevrilmesi ve 10'dan küçük sonuçların 0 yapılması kodun davranışı; bu sayıların neden seçildiği açıklanmıyor. Bir deney: kolu sonuna kadar it. Y 1020'ye ulaşıyor mu, parlaklık 255'e çıkıyor mu? Gözlemini not et."
+  },
+  "ctlLines": [
+    { "code": "/* BU KOD NE YAPAR?", "desc": "Kodun en üstündeki not: kart okumaz, ne yaptığını bize anlatır." },
+    { "code": "  Bu kod, kumanda kolunun Y değerini (0x1A) okur. Y 540'ın üstündeyse 540-1020 aralığını", "desc": "Kumanda kolu karta I2C kablosuyla bağlı; <code>0x1A</code> onun adresi. Kod önce kolun Y sayısını okur." },
+    { "code": "  0-255'e çevirip D5 pinindeki LED'in parlaklığını ayarlar (10'dan küçükse LED söner);", "desc": "Y 540'ı geçince sayı 0–255 aralığına çevrilir: bu, D5'teki LED'in parlaklığı olur." },
+    { "code": "  Y ve parlaklığı Seri Monitör'e (115200) yazar.", "desc": "İki sayıyı da Seri Monitör'de görürsün: kolun sayısı ve parlaklık." },
+    { "code": "*/", "desc": "Not burada biter." },
+    { "code": "", "desc": "Boş satır; kodun okunabilirliği için boşluk bırakılır." },
+    { "code": "// Önce oku (yRead), sonra karar ver (if), aralığı dönüştür (map),", "desc": "Kodun akışı beş parça: <strong>oku → karar ver → sayıyı dönüştür</strong> …" },
+    { "code": "// LED'e uygula (analogWrite), sonucu ekranda göster (Serial).", "desc": "… <strong>→ LED'e uygula → ekrana yaz</strong>. Bir şey olmazsa hangi parçada olduğunu iki sayıdan ve LED'den ayrı ayrı anlarsın." },
+    { "code": "// 540 eşiği, 540-1020 -> 0-255 dönüşümü ve 10'dan küçük sonuçların", "desc": "540, 540–1020 → 0–255 ve 10: bu sayılar kodun kendi seçimi." },
+    { "code": "// sıfırlanması kaynak kodun davranışıdır; nedenleri kaynakta açıklanmaz.", "desc": "Neden bu sayıların seçildiği yazmıyor; Merak Köşesi'nde bir deney var." },
+    { "code": "#include <Deneyap_KumandaKolu.h>", "desc": "<strong>Kara kutu:</strong> joystick'in hazır komutlarını getirir; kütüphaneyi Ders 6.1'de kurdun. İçi ileride açılacak." },
+    { "code": "", "desc": "Boş satır." },
+    { "code": "Joystick KumandaKolu;", "desc": "<strong>Kara kutu:</strong> joystick aracı için <code>KumandaKolu</code> adını oluşturur; sınıf/nesne ileride açılacak." },
+    { "code": "const int ledPin = D5;", "desc": "Kodda D5 denen pine <code>ledPin</code> adı verir; <code>const</code> bu adı sabit tutar. Kartta bu pinin yazısı <strong>MI</strong>." },
+    { "code": "uint8_t ileri = 0;", "desc": "<strong>Kara kutu <code>uint8_t</code>:</strong> parlaklık sayısını saklayan tür; veri türleri ileride açılacak. Başlangıç değeri 0." },
+    { "code": "", "desc": "Boş satır." },
+    { "code": "void setup() {", "desc": "<code>setup()</code> başlangıçta bir kez çalışır. <strong>Kara kutu <code>void</code>:</strong> bölüm sonunda değer döndürülmez; fonksiyonlarda açılacak." },
+    { "code": "  Serial.begin(115200);       // Seri Monitör'le aynı hız", "desc": "Seri Monitör'e yazmayı başlatır; monitör de bu hızda olmalı." },
+    { "code": "  KumandaKolu.begin(0x1A);    // kaynakta kullanılan joystick adresi", "desc": "<strong>Kara kutu:</strong> joystick iletişimini <code>0x1A</code> adresiyle başlatır. I2C ileride açılacak." },
+    { "code": "  pinMode(ledPin, OUTPUT);    // D5'i LED için çıkış yap", "desc": "D5'i LED için çıkış yapar: Ders 1.2'deki fikrin aynısı." },
+    { "code": "  analogWrite(ledPin, 0);    // başlangıçta LED sönük", "desc": "<strong>Kara kutu <code>analogWrite</code>:</strong> LED'e bir parlaklık değeri uygular; başlangıçta 0 gönderir, LED sönük." },
+    { "code": "}", "desc": "<code>setup</code> bitti. Bu bölüm kart açılınca bir kez çalışır." },
+    { "code": "", "desc": "Boş satır." },
+    { "code": "void loop() {", "desc": "İçindeki adımlar tekrar tekrar çalışır." },
+    { "code": "  uint16_t yEkseni = KumandaKolu.yRead(); // önce kolu oku", "desc": "<strong>Kara kutular:</strong> <code>yRead()</code> Y sayısını verir; <code>uint16_t</code> okunan tam sayıyı saklar. Ders 6.1'deki okuma adımı." },
+    { "code": "  ileri = 0;                             // her turda değeri sıfırla", "desc": "Her turda önce parlaklığı sıfırlar. Böylece koşul gerçekleşmezse önceki turun değeri kalmaz." },
+    { "code": "  if (yEkseni > 540) {", "desc": "Y 540 eşiğini geçerse dönüşüm yapılır; geçmezse <code>ileri</code> 0 kalır." },
+    { "code": "    ileri = map(yEkseni, 540, 1020, 0, 255); // kaynak aralığını parlaklığa çevir", "desc": "<strong>Kara kutu <code>map</code>:</strong> 540–1020 aralığını 0–255 parlaklık aralığına çevirir." },
+    { "code": "  }", "desc": "Eşik bloğu biter." },
+    { "code": "  if (ileri < 10) {", "desc": "Parlaklık 10'dan küçük çıkarsa…" },
+    { "code": "    ileri = 0; // kaynak küçük sonuçları sıfırlıyor", "desc": "… 0 yapılır, LED söner. Bunun nedeni kodda açıklanmıyor." },
+    { "code": "  }", "desc": "Blok biter." },
+    { "code": "  analogWrite(ledPin, ileri); // hesaplanan değeri LED'e uygula", "desc": "Hesaplanan değeri harici LED'e uygular." },
+    { "code": "  Serial.print(\"Y Ekseni: \");", "desc": "Önce Y'nin etiketini yazar; satırı bitirmez." },
+    { "code": "  Serial.print(yEkseni);", "desc": "Y sayısını aynı satıra yazar." },
+    { "code": "  Serial.print(\" | LED parlaklik: \");", "desc": "Araya parlaklığın etiketini koyar." },
+    { "code": "  Serial.println(ileri);", "desc": "LED'e gönderilen sayıyı yazar; <code>println</code> satırı bitirir." },
+    { "code": "  delay(20);", "desc": "Bir sonraki okuma için kısa süre bekler: 20 milisaniye." },
+    { "code": "}", "desc": "<code>loop()</code> bitti, en başa döner: kolu yeniden oku." }
+  ],
+  "quizQuestions": [
+    { "q": "Ders 6.1'deki Y değeri bu derste neye dönüştürülüyor?",
+      "options": ["LED parlaklık değerine", "USB port numarasına", "Direncin değerine", "Kart adına"],
+      "answer": "fc875b03",
+      "hint": "<code>map</code> satırının son iki sayısına bak.",
+      "ipucu": "<code>map</code> satırının son iki sayısına bak." },
+    { "q": "<code>yEkseni</code> 540'ı geçmezse <code>ileri</code> ne olur?",
+      "options": ["Önceki değerde kalır", "Bu tur başında verilen 0 değerinde kalır", "Kendiliğinden 255 olur", "Seri hızına eşit olur"],
+      "answer": "3f3d6f4c",
+      "hint": "<code>loop()</code> başındaki iki satırın sırasına bak.",
+      "ipucu": "<code>loop()</code> başındaki iki satırın sırasına bak." },
+    { "q": "LED'e hesaplanan parlaklığı hangi satır uygular?",
+      "options": ["<code>yRead()</code>", "<code>analogWrite(ledPin, ileri)</code>", "<code>Serial.print(...)</code>", "<code>delay(20)</code>"],
+      "answer": "02e5b89e",
+      "hint": "Okuma, yazdırma ve çıkış uygulama işlerini ayır.",
+      "ipucu": "Okuma, yazdırma ve çıkış uygulama işlerini ayır." },
+    { "q": "Ekranda Y değişiyor ve parlaklık 120 yazıyor; LED sönük. İlk hangi kısmı kontrol edersin?",
+      "options": ["Harici LED devresini", "Seri hızını", "Y okuma satırını", "<code>delay</code> süresini"],
+      "answer": "6c9e0e61",
+      "hint": "Ekrandaki iki sayı zaten hangi aşamaların çalıştığını gösteriyor?",
+      "ipucu": "Ekrandaki iki sayı zaten hangi aşamaların çalıştığını gösteriyor?" },
+    { "q": "<code>ileri = 0</code> satırı her tur başında neden var?",
+      "options": ["Eşik altında eski parlaklık kalmasın diye", "I2C adresi değişsin diye", "Seri Monitör kapanmasın diye", "LED pini giriş olsun diye"],
+      "answer": "3be16b1d",
+      "hint": "Kolu itip bıraktığında ne olacağını düşün.",
+      "ipucu": "Kolu itip bıraktığında ne olacağını düşün." },
+    { "q": "Kodda 10'dan küçük sonuçlar 0 yapılıyor. Koda dayanarak kesin olarak hangisi söylenebilir?",
+      "options": ["Kod bu sonuçları sıfırlıyor; seçimin nedeni açıklanmıyor", "Bütün joystick'ler aynı değeri üretir", "LED yalnız belirli renkte çalışır", "10 sayısı I2C adresidir"],
+      "answer": "c6586b37",
+      "hint": "Merak Köşesi'nde davranış ile gerekçe ayrı anlatılıyor.",
+      "ipucu": "Merak Köşesi'nde davranış ile gerekçe ayrı anlatılıyor." }
+  ],
+  "aiPrompts": [
+    { "level": 1, "cat": "Kavramsal Anlama", "catColor": "green", "title": "Girdi → Çıktı",
+      "prompt": "Sen sabırlı bir öğretmensin. Bağlam: Deneyap Mini v2'de 3.3V mantık seviyesinde, D5 pininde 220 ohm dirençli harici LED ve joystick var; Seri Monitör hızı 115200. Y değerini LED parlaklığına dönüştürüyorum. Bana pin numarası, direnç değeri, menü yolu veya bağlantı tarifi verme. Okuma, dönüştürme ve çıkış uygulama adımlarını sıralatacak tek bir soru sor; cevabı söyleme." },
+    { "level": 1, "cat": "Hata Giderme", "catColor": "blue", "title": "İki Sayıyla Teşhis",
+      "prompt": "Sen hata ayıklama koçumsun. Bağlam: Deneyap Mini v2'de D5 pininde 220 ohm dirençli LED var; joystick Y değeri ile LED parlaklık değeri 115200 hızındaki Seri Monitör'de yazıyor. LED yanmıyor. Bana pin numarası, direnç değeri, menü yolu veya bağlantı tarifi verme. Ekrandaki iki sayıya bakarak sorunun hangi aşamada olabileceğini bulduracak sorular sor; cevabı doğrudan verme." },
+    { "level": 2, "cat": "Pekiştirme", "catColor": "blue", "title": "Eşik Deneyi",
+      "prompt": "Sen deney tasarlatan bir öğretmensin. Bağlam: Deneyap Mini v2'de joystick Y değeri 540'ın üstündeyken D5'teki dirençli LED için 0–255 arası değer hesaplanıyor. Bana pin numarası, direnç değeri, menü yolu veya bağlantı tarifi verme. Eşik değişmeden önce bir tahmin, sonra bir gözlem istemeni sağlayacak soru sor; cevabı verme." },
+    { "level": 1, "cat": "Kara Kutu", "catColor": "red", "title": "Joystick Aracı ve Çağrıları",
+      "prompt": "Sen meraklı bir öğretmensin. Bağlam: Deneyap Mini v2'de Deneyap_KumandaKolu.h, Joystick KumandaKolu, begin(0x1A) ve yRead() kullanıyorum. Bana pin numarası, direnç değeri, menü yolu veya bağlantı tarifi verme. Hazır araç, başlatma ve her turda okuma işlerini ayıran bir soru sor; cevabı söyleme, ayrıntılar ileride açılacak." },
+    { "level": 1, "cat": "Kara Kutu", "catColor": "red", "title": "map ve analogWrite",
+      "prompt": "Sen meraklı bir öğretmensin. Bağlam: Deneyap Mini v2'de 3.3V mantık seviyesinde, D5 pinindeki 220 ohm dirençli harici LED'i sürüyorum; map Y değerini 0–255'e çeviriyor, analogWrite parlaklığı uyguluyor. Bana pin numarası, direnç değeri, menü yolu veya bağlantı tarifi verme. Hesap yapmakla ışığı değiştirmek arasındaki farkı düşündüren bir soru sor; cevabı verme." },
+    { "level": 1, "cat": "Kara Kutu", "catColor": "red", "title": "Sayı Türleri ve void",
+      "prompt": "Sen meraklı bir öğretmensin. Bağlam: Deneyap Mini v2 kodunda uint16_t yEkseni, uint8_t ileri ve void loop() var. Bana pin numarası, direnç değeri, menü yolu veya bağlantı tarifi verme. İki farklı sayıyı saklamakla kod bölümünün sonunda değer döndürmemek arasındaki farkı düşündüren soru sor; cevabı verme." }
+  ]
+};

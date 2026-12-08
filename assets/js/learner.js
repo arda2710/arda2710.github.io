@@ -181,6 +181,17 @@
       persist();
     };
     window.Sync.onExpired = expire;
+    /* Sunucunun güncel yönetici bayrağı (2026-10-26, göç 0008: sahip bir hesabı yönetici yapar ya da yöneticilikten
+       alır; learner-sync her cevapta verir). Oturuma yazılır; başlıktaki Yönetici düğmesi yeniden giriş beklemeden
+       gelir ya da gider (yonetici.js bayrakTazele). Yetki değil: panelin her işlemini sunucu yeniden denetler. */
+    window.Sync.onYonetici = function (b) {
+      if (!session || !session.learner || typeof b !== 'boolean' || session.learner.yonetici === b) return;
+      session.learner.yonetici = b;
+      persist();
+      if (window.Yonetici && typeof window.Yonetici.bayrakTazele === 'function') {
+        try { window.Yonetici.bayrakTazele(); } catch (e) { /* başlık yoksa sorun değil */ }
+      }
+    };
   }
 
   function current() { return session ? session.learner : null; }

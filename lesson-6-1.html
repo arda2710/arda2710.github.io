@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="tr" data-modul="6">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Tarayıcı çubuğu sayfanın zeminiyle aynı renk olsun (--color-bg). -->
+  <meta name="theme-color" content="#FFF8F0">
+  <title>Deneyap Atölyem - Ders 6.1 Kumanda Kolu</title>
+  <!-- Sekme simgesi + paylaşım önizlemesi (2026-10-16 denetim: yoktu). -->
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <meta name="description" content="Deneyap kartıyla adım adım elektronik ve kodlama: LED yak, devre kur, kartı programla. Öğretmensiz, kendi hızında.">
+  <meta property="og:title" content="Deneyap Atölyem - Ders 6.1 Kumanda Kolu">
+  <meta property="og:description" content="Deneyap kartıyla adım adım elektronik ve kodlama: LED yak, devre kur, kartı programla. Öğretmensiz, kendi hızında.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="tr_TR">
+  <meta property="og:image" content="https://ardaozirmak.github.io/assets/img/kart/kart-led-acik.webp">
+
+  <!-- Hız: bulut isteği için bağlantı önceden açılır. supabase-js 2026-10-16'dan beri
+       assets/vendor'da (CDN yavaşken senkron betik sayfayı kilitliyordu). -->
+  <link rel="preconnect" href="https://odozoqsqnapiyweugfth.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+
+  <script src="assets/js/tema.js?v=b7095c9"></script>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assets/css/hareket.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/index-theme.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/fx.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/ikonlar.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/panel.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/video-player.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/kurulum-sahne.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/ders-ekler.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/board-svg.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/wiring-diagram.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/parts-gallery.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/learner.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/ai-helper.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/ai-sohbet.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/oku.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/odak.css?v=b7095c9">
+  <link rel="stylesheet" href="assets/css/lesson-1-4.css?v=b7095c9">
+</head>
+<body>
+
+  <!--
+    ============================================================
+    DERS 6.1 — KUMANDA KOLUNU OKU
+    Kaynak dk0060 (ozgur79/01_deneyapGiris_dk), numara Portal-Ders-Haritasi.md'den; Modül 6'nın ilk dersi.
+    Veri assets/data/lesson-6-1.js, sayfa betiği ders-sira.js: 3.1'in devresi üstünde devam modu
+    (wiring-diagram.js kumanda kolu düzeni), kablo kutusu sahnenin altında.
+    Adım 4'te kütüphane sahnesi, Adım 5'te Seri Monitör sahnesi: izle-sahneleri.js (kutuphane, seriKumanda).
+  -->
+
+  <svg class="icon-sprite" aria-hidden="true">
+    <defs>
+      <symbol id="icon-logo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M13 7 8 13h4l-1 4 5-6h-4l1-4Z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="icon-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/></symbol>
+      <symbol id="icon-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M21 15v6h-6M3 15v6h6"/></symbol>
+      <symbol id="icon-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h6V3M15 3v6h6M21 15h-6v6M9 21v-6H3"/></symbol>
+      <symbol id="icon-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.4 10.9c.5.4.9 1 .9 1.6V16h5v-.5c0-.6.3-1.2.9-1.6A6 6 0 0 0 12 3Z"/></symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+      <symbol id="icon-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+      <symbol id="icon-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0V8Z"/><path d="M12 17v5"/></symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+      <symbol id="icon-wrench" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.8 2.8-2-2 2.8-2.8Z"/></symbol>
+      <symbol id="icon-clipboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M9 11h6M9 15h6"/></symbol>
+      <symbol id="icon-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5h2a2 2 0 0 0 2-2V6a2 2 0 0 0-1-2Z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5h-2a2 2 0 0 1-2-2V6a2 2 0 0 1 1-2Z"/></symbol>
+      <symbol id="icon-robot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1" fill="currentColor" stroke="none"/><path d="M9 13v2M15 13v2M8 8V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+      <symbol id="icon-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8l9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></symbol>
+      <symbol id="icon-medal" viewBox="0 0 24 24"><circle cx="12" cy="14" r="7" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="m9 9-3-6M15 9l3-6M6 3h3l1.5 3M18 3h-3l-1.5 3" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><path d="m12 10.5 1.3 2.6 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4 1.3-2.6Z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="icon-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4"/><circle cx="12" cy="17" r="0.5" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="icon-breadboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+      <symbol id="icon-cursor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v9M9 3l7 7M4 12v6a2 2 0 0 0 2 2h6l4-4-2-2-3 1V3H9"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="header-bar">
+    <a href="portal.html" style="text-decoration:none; color:inherit;">
+      <div class="header-title">
+        <svg class="icon icon-logo"><use href="#icon-logo"/></svg>
+        Deneyap Atölyem
+      </div>
+    </a>
+    <h1 class="header-lesson-title">Ders 6.1: Kumanda Kolunu Oku</h1>
+  </header>
+  <div class="lesson-progress-track"><div class="lesson-progress-fill" id="lessonProgressFill"></div></div>
+
+  <nav class="sidebar-panel" aria-label="Ders modülleri">
+    <!-- Yalnızca bu modülün var olan dersleri (Arda, 2026-10-06: "2. modüle girersem yalnız 2.1, 2.2..."). -->
+    <div class="lesson-list" id="lessonList">
+      <!-- lesson-page.js Dersler'den doldurur (ders listesinin tek kaynağı dersler.js). -->
+    </div>
+  </nav>
+
+  <div class="fentop-container">
+
+    <!-- SOL PANEL: BREADBOARD DEVRE ŞEMASI (adım adım etkileşimli; JS yoksa PNG fallback) -->
+    <section class="panel left-panel" id="leftPanel">
+      <button class="panel-toggle" id="leftPanelToggle" type="button" aria-expanded="true" aria-controls="simulationBox">
+        <span class="panel-toggle-icon">▼</span>
+        <span class="panel-toggle-label">Küçült</span>
+      </button>
+      <!-- Ortak kart+laptop sahnesi (Ders 1.1/1.2 ile aynı desen). Bu derste
+           yalnızca Adım 1'de görünür; devre şeması Adım 3'te ana alanda
+           (bkz. #wiringHero / mountMainWiring() ders-sira.js'te). -->
+      <div class="simulation-area" id="simulationBox">
+
+        <svg id="layer-kart" viewBox="10 12 152 300" fill="none" xmlns="http://www.w3.org/2000/svg"></svg>
+
+        <svg id="layer-kablo" viewBox="0 0 340 380" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="cableGrad" x1="0" y1="0" x2="0.4" y2="1">
+              <stop offset="0" stop-color="#fbfbfc"/>
+              <stop offset="0.5" stop-color="#dcdee2"/>
+              <stop offset="1" stop-color="#b6bbc3"/>
+            </linearGradient>
+          </defs>
+          <!-- Kablo: laptopun sağ yanındaki takılı fişin ucundan (135.08, 364.93; render'ın ISARET kablo noktası) çıkış
+               yönünde başlar, fişin kablo ucuna (170, 209) aşağıdan girer. #layer-dataflow aynı eğriden örneklendi. -->
+          <path d="M136.08 365.93 C 165.83 369.83 171 280 171 210" stroke="#000000" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.14"/>
+          <path d="M135.08 364.93 C 164.83 368.83 170 279 170 209" stroke="url(#cableGrad)" stroke-width="6.5" fill="none" stroke-linecap="round"/>
+          <path d="M134.48 364.23 C 164.23 368.13 169.4 278.3 169.4 208.3" stroke="#ffffff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.6"/>
+        </svg>
+
+        <svg id="layer-plug" viewBox="0 0 48 70" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="plugGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#f2f4f7"/>
+              <stop offset="0.45" stop-color="#ced3da"/>
+              <stop offset="1" stop-color="#93a0ac"/>
+            </linearGradient>
+          </defs>
+          <rect x="22" y="-1" width="4" height="17" rx="1.5" fill="#dcdfe3" stroke="#aeb3ba" stroke-width="0.5"/>
+          <rect x="23" y="1" width="1.2" height="13" fill="#ffffff" opacity="0.5"/>
+          <rect x="0" y="16" width="48" height="20" rx="5" fill="url(#plugGrad)" stroke="#727d89" stroke-width="1.5"/>
+          <rect x="3" y="18" width="7" height="16" rx="2" fill="#ffffff" opacity="0.35"/>
+          <rect x="7" y="18" width="34" height="8" rx="2" fill="#dfe1e5" opacity="0.5"/>
+          <circle cx="24" cy="30" r="1.1" fill="#727d89" opacity="0.6"/>
+          <rect class="lp-metal" x="3.6" y="36" width="40.8" height="32.9" rx="2" fill="#c3cad2" stroke="#7d8791" stroke-width="1"/>
+          <rect class="lp-metal" x="6.6" y="38" width="5" height="28.9" rx="1.5" fill="#ffffff" opacity="0.35"/>
+        </svg>
+
+        <div id="layer-dataflow"></div>
+
+        <svg id="layer-laptop" viewBox="0 0 1000 1019" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- 2026-10-14: 3B sahnelerdeki laptopun Blender render'ı (blender/laptop.py → assets/img/kart/laptop.webp);
+               viewBox render'ın pikselleri. Ekran içeriği (IDE birliği, 2026-10-26): Arduino IDE'yi kuran dersin (1.1)
+               IDE'sinin kendi görüntüsü, elle çizim yok (tools/ide-ekran-uret.mjs); IDE kurulmadan tarayıcı + masaüstü.
+               Hangisi: body[data-ide-kuruldu] (lesson-engine.js; styles.css). 160 × 100'lük çerçevede, matrisle
+               render'daki eğik ekrana oturur — köşeler betiğin ISARET satırından. Takılı fiş ayrı kırpıntı (laptop-fis.webp).
+               Yer ve boy: styles.css #layer-laptop. -->
+          <defs>
+            <linearGradient id="screenGlare" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ffffff" stop-opacity="0.10"/>
+              <stop offset="0.35" stop-color="#ffffff" stop-opacity="0"/>
+              <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <image href="assets/img/kart/laptop.webp" width="1000" height="1019"/>
+          <image href="assets/img/kart/laptop-fis.webp" x="840" y="800" width="150" height="76"/>
+          <g transform="matrix(4.6231 0.6106 -0.356 4.606 209.9 54.6)">
+            <image class="lt-ide" href="assets/img/kart/ide-ekran.webp" width="160" height="100" preserveAspectRatio="none"/>
+            <image class="lt-masaustu" href="assets/img/kart/ide-ekran-masaustu.webp" width="160" height="100" preserveAspectRatio="none"/>
+            <rect width="160" height="100" fill="url(#screenGlare)"/>
+          </g>
+        </svg>
+
+      </div>
+    </section>
+
+    <!-- SAĞ PANEL: ADIM İÇERİĞİ -->
+    <section class="panel right-panel">
+      <div class="step-content">
+        <h2 id="stepTitle">Adım 1: Hedef Tanımı &amp; Motivasyon</h2>
+        <p id="stepDescription"></p>
+
+        <div class="steps-cards-container" id="codeContainer"></div>
+
+        <div id="interactiveArea"></div>
+
+        <div id="aiSection" style="display:none;">
+          <button class="ai-prompt-btn" onclick="toggleAiPrompts()"><svg class="icon"><use href="#icon-robot"/></svg>AI Yoldaşına Sor</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <footer class="bottom-nav">
+    <button id="prevBtn" onclick="changeStep(-1)"><svg class="icon nav-chevron" viewBox="0 0 14 14"><path d="M9 3 5 7l4 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Geri</button>
+    <div class="step-dots" id="stepDots" role="group" aria-label="Adım göstergesi">
+      <button type="button" class="step-dot active" data-dot="1" aria-label="Adım 1"></button>
+      <button type="button" class="step-dot" data-dot="2" aria-label="Adım 2"></button>
+      <button type="button" class="step-dot" data-dot="3" aria-label="Adım 3"></button>
+      <button type="button" class="step-dot" data-dot="4" aria-label="Adım 4"></button>
+      <button type="button" class="step-dot" data-dot="5" aria-label="Adım 5"></button>
+      <button type="button" class="step-dot" data-dot="6" aria-label="Adım 6"></button>
+      <button type="button" class="step-dot" data-dot="7" aria-label="Adım 7"></button>
+      <button type="button" class="step-dot" data-dot="8" aria-label="Adım 8"></button>
+      <button type="button" class="step-dot" data-dot="9" aria-label="Adım 9"></button>
+    </div>
+    <span id="stepIndicator">1 / 9</span>
+    <button id="nextBtn" onclick="changeStep(1)" class="primary">İleri<svg class="icon nav-chevron" viewBox="0 0 14 14"><path d="M5 3 9 7l-4 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+    <div class="modal-window" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <span id="modalTitle"></span>
+        <button class="modal-close" type="button" onclick="closeModal()" aria-label="Kapat">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
+
+  <script src="assets/js/dersler.js?v=b7095c9"></script>
+  <script src="assets/js/storage.js?v=b7095c9"></script>
+  <script src="assets/vendor/supabase.min.js?v=b7095c9"></script>
+  <script src="assets/js/cloud-config.js?v=b7095c9" onerror="/* hesapsız mod */"></script>
+  <script src="assets/js/cloud.js?v=b7095c9"></script>
+  <script src="assets/js/sync.js?v=b7095c9"></script>
+  <script src="assets/js/learner.js?v=b7095c9"></script>
+  <script src="assets/js/yonetici.js?v=b7095c9"></script>
+  <script src="assets/js/fx.js?v=b7095c9"></script>
+  <script src="assets/vendor/motion.min.js?v=b7095c9"></script>
+  <script src="assets/vendor/anime.umd.min.js?v=b7095c9"></script>
+  <script src="assets/js/hareket.js?v=b7095c9"></script>
+  <script src="assets/js/ikonlar.js?v=b7095c9"></script>
+  <script src="assets/js/seviye-yolu.js?v=b7095c9"></script>
+  <script src="assets/js/profile.js?v=b7095c9"></script>
+  <script src="assets/js/learner-ui.js?v=b7095c9"></script>
+  <script src="assets/js/lesson-engine.js?v=b7095c9"></script>
+  <script src="assets/js/odak.js?v=b7095c9"></script>
+  <script src="assets/js/board-svg.js?v=b7095c9"></script>
+  <script src="assets/js/usb-link.js?v=b7095c9"></script>
+  <script src="assets/js/lesson-page.js?v=b7095c9"></script>
+  <script src="assets/js/parts-gallery.js?v=b7095c9"></script>
+  <script src="assets/js/rehber.js?v=b7095c9"></script>
+  <script src="assets/js/wiring-diagram.js?v=b7095c9"></script>
+  <script src="assets/js/sahne3b.js?v=b7095c9"></script>
+  <script src="assets/data/lesson-6-1.js?v=b7095c9"></script>
+  <script src="assets/js/kurulum-sahne.js?v=b7095c9"></script>
+  <script src="assets/js/izle-sahneleri.js?v=b7095c9"></script>
+  <script src="assets/js/ders-sira.js?v=b7095c9"></script>
+  <script src="assets/js/kart-sahne3b.js?v=b7095c9"></script>
+  <script src="assets/js/ai-sohbet.js?v=b7095c9"></script>
+  <script src="assets/js/ai-helper.js?v=b7095c9"></script>
+  <script src="assets/js/ders-ekler.js?v=b7095c9"></script>
+  <!-- Sesli okuma: zamanlamalar URETILMIS bir JS dosyasindan gelir.
+       file:// altinda fetch() yok, ders verisiyle ayni desen. -->
+  <script src="assets/ses/zamanlar.js?v=b7095c9"></script>
+  <script src="assets/js/oku.js?v=b7095c9"></script>
+  <script>
+    /* Hesabı olmayan dersi açamaz (Arda: "siteyi açınca hesabı olmayan
+       erişim sağlayamaz"). Portalda değil de doğrudan bu adrese gelen
+       çocuk da aynı kilitle karşılaşır — kilit tek bir sayfada olsaydı
+       adres çubuğu onu delerdi. Bulut kapalıyken kilit kurulmaz, bkz.
+       LearnerUI.requireAccount. */
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.LearnerUI) LearnerUI.requireAccount();
+    });
+  </script>
+</body>
+</html>

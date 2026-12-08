@@ -372,6 +372,8 @@
           helpPrompt: data.helpPrompt,
           // Malzemeler hazır deyince kendiliğinden Adım 3'e geçmez (Arda, 2026-09-28).
           malzemeOtoIleri: false,
+          // Laptop ekranı bu adıma kadar tarayıcı + masaüstü, sonra IDE (IDE birliği; lesson-engine.js paintDots).
+          ideKurulumAdimi: data.ideKurulumAdimi,
           /* Yol gösterme (assets/js/odak.js). Arda: "çocuk sayfada
              basacağı 3-4 tane basması gerekenler olsun, yolu biz
              göstereceğiz." sira = sırayla açılan zorunlu işler, rehber =

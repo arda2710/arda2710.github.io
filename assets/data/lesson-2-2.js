@@ -16,6 +16,8 @@ window.LESSON_DATA_2_2 = {
     "kutlamaAlt": "Ders 2.2 tamamlandı: trafik lamban hangi renkte olduğunu ekrana yazıyor!",
     "trafikModulu": true,
     "seriSahne": "seriTrafik",
+    "//seriDogru": "Olmadı hız kartının doğru hâli: Seri Port Ekranı'nda dersin kendi satırları (koddaki Serial.println metinleri; IDE birliği 2026-10-26).",
+    "seriDogru": ["KIRMIZI", "YESIL", "SARI"],
     "ledSirasi": [
       { "pin": "D5", "renk": { "kapali": "#7A2A24", "yanik": "#FF3B26", "isik": "#FF5A45" } },
       { "pin": "D6", "renk": { "kapali": "#7D6A22", "yanik": "#FFD23F", "isik": "#FFE066" } },
@@ -56,7 +58,7 @@ window.LESSON_DATA_2_2 = {
       {
         "icon": "wrench",
         "title": "Işıklar yanıyor ama ekran boş mu?",
-        "text": "Seri Port Ekranı açık mı? <strong>Araçlar &gt; Port</strong>'ta kodu yüklediğin port seçili mi?"
+        "text": "Seri Port Ekranı açık mı? Alttaki çubukta kodu yüklediğin <strong>COM</strong> portu yazıyor mu?"
       },
       {
         "icon": "alert",
@@ -71,7 +73,7 @@ window.LESSON_DATA_2_2 = {
       {
         "icon": "bulb",
         "title": "Hiçbir ışık yanmıyor mu?",
-        "text": "Kod yüklendi mi: <strong>Araçlar &gt; Kart</strong>'ta Deneyap Mini v2 seçili mi? Siyah kablo üstteki <strong>GND</strong>'den modülün <strong>GND</strong> sütununa gidiyor mu?"
+        "text": "Kod yüklendi mi: üstteki kart kutusunda <strong>Deneyap Mini v2</strong> yazıyor mu? Siyah kablo üstteki <strong>GND</strong>'den modülün <strong>GND</strong> sütununa gidiyor mu?"
       }
     ]
   },
@@ -199,7 +201,7 @@ window.LESSON_DATA_2_2 = {
   ],
   "merakKosesi": {
     "baslik": "Merak Köşesi: Neden YESIL, YEŞİL değil?",
-    "sahne": [{"tip": "seri", "metin": "YESIL", "yazi": "<code>YESIL</code>: her ekranda düzgün görünür."}, {"tip": "seri", "metin": "YEÅžIL", "yazi": "<code>YEŞİL</code> bazı ekranlarda böyle bozulur. LED de kod da sağlam."}, {"tip": "seri", "metin": "KIRMIZI", "yazi": "<code>KIRMIZI</code> ve <code>SARI</code>'da zaten Türkçe harf yok."}],
+    "sahne": [{"tip": "seri", "metin": "YESIL", "yazi": "<code>YESIL</code>: her ekranda düzgün görünür."}, {"tip": "seri", "metin": "YEÅžIL", "ide": false, "//ide": "IDE çerçevesiz kare (IDE birliği K22): gerçek Arduino IDE 2.3.10 seri veriyi UTF-8 çözer, bu harfleri BOZMAZ; tıpatıp IDE kırpımında bozuk göstermek IDE'yi yanlış anlatırdı. Yazı aynı; seçenekler Arda'da (kare kalksın / metin değişsin).", "yazi": "<code>YEŞİL</code> bazı ekranlarda böyle bozulur. LED de kod da sağlam."}, {"tip": "seri", "metin": "KIRMIZI", "yazi": "<code>KIRMIZI</code> ve <code>SARI</code>'da zaten Türkçe harf yok."}],
     "metin": "<code>YESIL</code> Türkçe karakter kullanmadan yazıldı. <code>KIRMIZI</code> ve <code>SARI</code>'da zaten Türkçe harf yok. Bazı bilgisayarlarda <code>YEŞİL</code> içindeki <code>Ş</code> bozuk görünebilir; bu, LED'in ya da kodun bozuk olduğu anlamına gelmez, yalnız harfler uyuşmamıştır. Bir de şuna bak: Ders 1.6'nın <code>const int</code>, <code>pinMode</code>, <code>digitalWrite</code> ve <code>delay</code> satırları aynı sırada duruyor. Yeni katman yalnız bir <code>Serial.begin</code> ve üç <code>Serial.println</code>. Değişikliği küçük tutunca neyi eklediğin hemen görünür."
   },
   "ctlLines": [

@@ -234,6 +234,8 @@
 .yon-etiket.yon { background: var(--yuzey-mavi); color: var(--metin-mavi); border-color: var(--cizgi-mavi); }
 .yon-etiket.buz { background: var(--yuzey-acikmavi); color: var(--metin-acikmavi); border-color: var(--cizgi-acikmavi); }
 .yon-etiket.sen { background: var(--yuzey-sari); color: var(--metin-sari); border-color: var(--cizgi-sari); }
+/* Sahip (göç 0008): dolu Deneyap mavisi, beyaz yazı: başlıktaki yönetici düğmesinin kendisi (yeni renk yok). */
+.yon-etiket.sahip { background: var(--dolgu-mavi); color: #fff; border-color: var(--dolgu-mavi); }
 .yon-etiketler { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
 /* İşlem kaydı: isteğe bağlı açılır (açılınca yüklenir). */
@@ -305,6 +307,33 @@
 .yon-tehlike .yon-girdi { margin-bottom: 12px; border-color: var(--cizgi-kirmizi); }
 .yon-tehlike .yon-girdi:focus { border-color: var(--renk-kirmizi); box-shadow: 0 0 0 3px var(--yumusak-kirmizi); }
 
+/* ----- silinecek hesaplar (2026-10-25, göç 0007) -----
+   Silinen hesap 30 dk bekler (Arda). Kutu liste görünümünün başında, boşsa yok; bekleyen hesabın kartında
+   kırmızı bekleme kutusu (yon-donmus'un eşi). Kırmızılar tehlikeli bölgeninkiler (--*-kirmizi); yeni renk yok. */
+.yon-silinecek { margin-bottom: 14px; padding: 12px 14px; border-radius: var(--radius-lg);
+  background: var(--yuzey-kirmizi); border: var(--border-w-thin) solid var(--cizgi-kirmizi); }
+.yon-silinecek-baslik { display: flex; align-items: center; gap: 8px; font: 800 var(--text-md)/1.2 var(--font-heading); color: var(--metin-kirmizi); }
+.yon-silinecek-baslik svg { width: 18px; height: 18px; flex: none; }
+.yon-silinecek-not { margin: 4px 0 10px; font: 600 var(--text-sm)/1.4 var(--font-body); color: var(--color-text-2); }
+.yon-silinecek-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.yon-silinecek-satir { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 12px; padding: 8px 10px 8px 12px;
+  border-radius: var(--radius-md); background: var(--color-surface); border: var(--border-w-thin) solid var(--cizgi-kirmizi); }
+.yon-silinecek-kim { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.yon-silinecek-ad { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 var(--text-md)/1.25 var(--font-body); color: var(--color-text); }
+.yon-silinecek-kadi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--text-xs)/1.3 var(--font-mono); color: var(--color-text-muted); }
+.yon-silinecek-sure { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font: 800 var(--text-xs)/1.2 var(--font-body); color: var(--metin-kirmizi); }
+.yon-silinecek-sure svg { width: 14px; height: 14px; flex: none; }
+.yon-silinecek-dugmeler { display: flex; gap: 6px; }
+.yon-etiket.sil { background: var(--yuzey-kirmizi); color: var(--metin-kirmizi); border-color: var(--cizgi-kirmizi); }
+.yon-bekliyor { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 10px 14px; border-radius: var(--radius-md);
+  background: var(--yuzey-kirmizi); color: var(--metin-kirmizi); border: var(--border-w-thin) solid var(--cizgi-kirmizi); }
+.yon-bekliyor > svg { width: 20px; height: 20px; flex: none; margin-top: 1px; }
+.yon-bekliyor-metin { flex: 1; min-width: 0; }
+.yon-bekliyor b { font: 800 var(--text-md)/1.3 var(--font-heading); }
+.yon-bekliyor-sure { margin-left: 4px; white-space: nowrap; font: 700 var(--text-sm)/1.3 var(--font-body); }
+.yon-bekliyor p { margin-top: 4px; font: 600 var(--text-sm)/1.4 var(--font-body); color: var(--color-text-2); }
+.yon-bekliyor .yon-dugmeler { margin-top: 10px; }
+
 /* ----- Site sekmesi (şifresiz cihaz ayarları) ----- */
 .yon-grup { display: flex; flex-direction: column; gap: 8px; }
 .yon-satir { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer;
@@ -358,6 +387,11 @@
   .yon-bilgi dd { margin: 0; min-width: 0; text-align: right; }
   .yon-dugmeler .yon-btn { flex: 1; }
   .yon-dersler { grid-template-columns: repeat(3, 1fr); }
+  /* Silinecek hesap satırı telefonda iki sıra: ad + kalan süre, altında iki düğme yan yana. */
+  .yon-silinecek { padding: 10px 12px; }
+  .yon-silinecek-satir { grid-template-columns: minmax(0, 1fr) auto; }
+  .yon-silinecek-dugmeler { grid-column: 1 / -1; }
+  .yon-silinecek-dugmeler .yon-btn { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .yonetici-btn, .yonetici *, .yonetici *::after { transition: none !important; }

@@ -438,6 +438,20 @@ window.LessonEngine = (function () {
     });
     return isim;
   }
+  /* Kodda adı geçen hazır araçlar (kütüphane sınıfları): sınıf adı → Koda Tıkla resmi (Blender, kod-sahne
+     kalıbı). 6.1'den beri: Deneyap_KumandaKolu.h → Joystick. Yeni araç (7.1 motor sürücü) buraya kendi resmiyle. */
+  const ARACLAR = { Joystick: { resim: 'assets/img/kod/kumanda.webp', ad: 'kumanda kolu' },
+    // Robot dersleri (7.1+): Deneyap Çift Kanallı Motor Sürücü (M20); resim blender/kod-sahne.py (varlık #9).
+    DualMotorDriver: { resim: 'assets/img/kod/surucu.webp', ad: 'motor sürücü' } };
+  // Kodda tanımlanan araçlar: `Joystick KumandaKolu;` → { KumandaKolu: 'Joystick' }.
+  function ctlAraclar() {
+    const a = {};
+    (cfg.ctlLines || []).forEach(function (l) {
+      const m = /^\s*([A-Z]\w*)\s+([A-Za-z_]\w*)\s*;/.exec(String(l.code || '').replace(/\/\/.*$/, ''));
+      if (m && ARACLAR[m[1]]) a[m[2]] = m[1];
+    });
+    return a;
+  }
   // Pin → LED rengi: ders verisindeki renk > değişken adı > kırmızı.
   function pinRengi(pin, ad) {
     const sira = cfg.ledSirasi || [];
@@ -449,6 +463,33 @@ window.LessonEngine = (function () {
     if (a.indexOf('yesil') !== -1) return 'yesil';
     return 'kirmizi';
   }
+  /* Koşul doğruysa ne olur (esik sahnesinin notu, 6.2+): bloğun ilk komutu, KODDAN. "x = map(" → "dönüştür", "x = 5;" →
+     "x = 5"; başkası null (sahne genel cümle der). Komut aynı satırdaysa onun devamı, satır "{" ile bitiyorsa sonraki kod satırı. */
+  function kosulSonrasi(i, kalan) {
+    const lines = cfg.ctlLines || [];
+    let govde = String(kalan || '').replace(/^\s*\{/, '').trim();
+    for (let k = i + 1; !govde && k < lines.length; k++) govde = String(lines[k].code || '').replace(/\/\/.*$/, '').trim();
+    if (/=\s*map\(/.test(govde)) return 'dönüştür';
+    const m = /^([A-Za-z_]\w*)\s*=\s*(-?\d+)\s*;/.exec(govde);
+    return m ? m[1] + ' = ' + m[2] : null;
+  }
+  /* Sayının ayrılma eki (540'tan, 10'dan, 1020'den): okunuşunun son sözcüğünden (ünlü uyumu, sert ünsüz). */
+  const EK_BIR = ['dan', 'den', 'den', 'ten', 'ten', 'ten', 'dan', 'den', 'den', 'dan'];   // sıfır, bir … dokuz
+  const EK_ON = ['', 'dan', 'den', 'dan', 'tan', 'den', 'tan', 'ten', 'den', 'dan'];       // on, yirmi … doksan
+  function ekDan(n) {
+    n = Math.abs(Math.trunc(n));
+    if (!n) return 'dan';
+    if (n % 10) return EK_BIR[n % 10];
+    if (n % 100) return EK_ON[(n % 100) / 10];
+    return n % 1000000 ? 'den' : 'dan';   // yüz, bin / milyon
+  }
+  const ESIK_METNI = { '>': 'büyükse', '<': 'küçükse', '>=': 'büyük ya da eşitse', '<=': 'küçük ya da eşitse' };
+  /* Hız kadranı (robot dersleri; varlık #10, blender/kod-sahne.py KADRAN = { bas: -120, yay: 240 }): %0 → KADRAN_BAS derece,
+     %100 → KADRAN_BAS + KADRAN_YAY (0° yukarı, saat yönü). Elle aktarılır; tests/test-altyapi.mjs betiğin metninden denetler. */
+  const KADRAN_BAS = -120, KADRAN_YAY = 240;
+  function kadranAci(v) { return KADRAN_BAS + KADRAN_YAY * Math.max(0, Math.min(100, v)) / 100; }
+  // Kronometrenin 12 çizgisi (bekle ve dur aynı saat).
+  const SAAT_CIZGI = Array.from({ length: 12 }, (_, k) => `<line x1="50" y1="${k % 3 ? 16 : 13}" x2="50" y2="21" transform="rotate(${k * 30} 50 50)"/>`).join('');
   function kodEtkisi(i) {
     const lines = cfg.ctlLines || [];
     let blok = false;
@@ -466,6 +507,13 @@ window.LessonEngine = (function () {
     if ((m = /const\s+int\s+(\w+)\s*=\s*(D\d+)/.exec(c))) {
       return { tip: 'isim', ad: m[1], pin: m[2], renk: pinRengi(m[2], m[1]) };
     }
+    /* Robot dersleri (7.1+): adında "hiz" geçen tamsayı sabit kadranda. Değer DersModel'den (okunamazsa null: ibre yok, sayı
+       uydurulmaz), sınır dersin verisinden (ders.hizSiniri: 7.x 70, 8.x/9.x 20; RK A-5; yoksa null: sınır çizgisi yok). */
+    if ((m = /^\s*const\s+int\s+(\w+)\s*=/.exec(c)) && /hiz/i.test(m[1])) {
+      const s = window.DersModel ? DersModel.sabitler(cfg.ctlLines) : {};
+      return { tip: 'hiz', ad: m[1], deger: typeof s[m[1]] === 'number' ? s[m[1]] : null,
+        sinir: typeof cfg.hizSiniri === 'number' ? cfg.hizSiniri : null };
+    }
     if ((m = /pinMode\(\s*(\w+)\s*,\s*(OUTPUT|INPUT)\s*\)/.exec(c)) && pinOf(m[1])) {
       return { tip: 'mod', ad: m[1], pin: pinOf(m[1]), mod: m[2] };
     }
@@ -473,12 +521,93 @@ window.LessonEngine = (function () {
       const pin = pinOf(m[1]);
       return { tip: 'yaz', ad: m[1], pin: pin, yuksek: m[2] === 'HIGH', renk: pinRengi(pin, m[1]) };
     }
+    /* Robot derslerinin "while (1) delay(100);" satırı sonsuza dek bekler (plan 2026-10-19 §3):
+       delay kalıbından ÖNCE yakalanır, yoksa 100 ms bekleme sanılır. Sahnesi dersle gelir. */
+    if (/\bwhile\s*\(\s*(?:1|true)\s*\)/.test(c)) return { tip: 'dur' };
     if ((m = /delay\(\s*(\d+)\s*\)/.exec(c))) return { tip: 'bekle', ms: +m[1] };
     if ((m = /Serial\.begin\(\s*(\d+)\s*\)/.exec(c))) return { tip: 'baslat', hiz: +m[1] };
-    if ((m = /Serial\.print(?:ln)?\(\s*"([^"]*)"/.exec(c))) return { tip: 'seri', metin: m[1] };
+    /* 6.1'den beri: hazır araçlar (kütüphane). #include kara kutu: sahnesi yok, açıklaması yeter.
+       `Joystick KumandaKolu;` araç (ad + resim), `KumandaKolu.begin(0x1A)` kart ↔ modül bağlantısı (adres),
+       `KumandaKolu.yRead()` kolun okunması: sayı uydurulmaz, sahnede "?" durur. */
+    if (/^\s*#\s*include\b/.test(c)) return null;
+    const arac = ctlAraclar();
+    if ((m = /^\s*([A-Z]\w*)\s+([A-Za-z_]\w*)\s*;\s*$/.exec(c)) && ARACLAR[m[1]]) return { tip: 'arac', tur: m[1], ad: m[2] };
+    if ((m = /\b([A-Za-z_]\w*)\.begin\(\s*(0x[0-9A-Fa-f]+)\s*\)/.exec(c)) && arac[m[1]]) {
+      const b = { tip: 'baglan', ad: m[1], tur: arac[m[1]], adres: m[2] };
+      // Robot dersleri: "if (!MotorSurucu.begin(0x16)) {" (başaramazsa blok çalışır). Yalnız doğruysa eklenir: 6.1'in satırı aynı.
+      if (/\bif\s*\(\s*!/.test(c)) b.kosul = true;
+      return b;
+    }
+    if ((m = /\b([A-Za-z_]\w*)\.([xy])Read\(\s*\)/.exec(c)) && arac[m[1]]) {
+      const d = /\b([A-Za-z_]\w*)\s*=\s*[A-Za-z_]\w*\.[xy]Read\(/.exec(c);
+      return { tip: 'analogOku', ad: m[1], tur: arac[m[1]], eksen: m[2].toUpperCase(), degisken: d ? d[1] : null };
+    }
+    /* Robot dersleri (7.1+): sürücüye motor komutu. MOTOR1 ↔ AO ya da sol/sağ İDDİA EDİLMEZ (RK A-4): yalnız koddaki motor adı,
+       hız (sayı; sabitse değeri, değilse yalnız adı) ve yön (0/1, değişken ya da "1 - değişken"). */
+    if ((m = /\b([A-Za-z_]\w*)\.MotorDrive\(\s*(MOTOR[12])\s*,\s*([^,()]+?)\s*,\s*([^)]+?)\s*\)/.exec(c)) && arac[m[1]] === 'DualMotorDriver') {
+      const e = { tip: 'motor', ad: m[1], tur: arac[m[1]], motor: m[2] };
+      if (/^\d+$/.test(m[3])) e.hiz = +m[3];
+      else {
+        const s = window.DersModel ? DersModel.sabitler(cfg.ctlLines) : {};
+        e.hiz = typeof s[m[3]] === 'number' ? s[m[3]] : null;
+        e.hizAd = m[3];
+      }
+      let y;
+      if (/^[01]$/.test(m[4])) e.yon = +m[4];
+      else if ((y = /^1\s*-\s*([A-Za-z_]\w*)$/.exec(m[4]))) { e.yonAd = y[1]; e.yonTers = true; }
+      else if (/^[A-Za-z_]\w*$/.test(m[4])) e.yonAd = m[4];
+      else e.yonIfade = m[4];
+      return e;
+    }
+    if ((m = /\b([A-Za-z_]\w*)\.CheckMotorError\(\s*\)/.exec(c)) && arac[m[1]] === 'DualMotorDriver') return { tip: 'hataKontrol', ad: m[1], tur: arac[m[1]] };
+    /* 6.2'den beri (talimat .superpowers/sdd/2026-10-19-yeni-dersler-6-9/task-2-talimat-6-2.md §7.k): LED'e parlaklık
+       (analogWrite → pwm), aralık çevirme (map → esle), bir sayıyla karşılaştıran koşul (if (ad > sayı) → esik). Sayılar
+       KODDAN okunur; değişkenin o anki değeri bilinmez, sahne uydurmaz ("?"). 3.1'in "if (digitalRead(buton) == 1) {" satırı
+       esik değil (== ve fonksiyon çağrısı). */
+    if ((m = /\banalogWrite\(\s*(\w+)\s*,\s*([A-Za-z_]\w*|\d+)\s*\)/.exec(c)) && pinOf(m[1])) {
+      const pin = pinOf(m[1]);
+      return Object.assign({ tip: 'pwm', ad: m[1], pin: pin, renk: pinRengi(pin, m[1]) },
+        /^\d+$/.test(m[2]) ? { deger: +m[2] } : { degisken: m[2] });
+    }
+    if ((m = /^\s*(?:[A-Za-z_]\w*\s+)?([A-Za-z_]\w*)\s*=\s*map\(\s*([A-Za-z_]\w*)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*\)/.exec(c))) {
+      return { tip: 'esle', hedef: m[1], kaynak: m[2], aralik: [+m[3], +m[4]], hedefAralik: [+m[5], +m[6]] };
+    }
+    if ((m = /\bif\s*\(\s*([A-Za-z_]\w*)\s*(>=|<=|>|<)\s*(-?\d+)\s*\)/.exec(c))) {
+      return { tip: 'esik', ad: m[1], op: m[2], esik: +m[3], sonra: kosulSonrasi(i, c.slice(m.index + m[0].length)) };
+    }
+    /* Seri: satırdaki bütün print/println'ler birleşir. Yalnız metin yazan satır bugünkü gibi { tip, metin };
+       bir değişkenin değerini yazan satırda (6.1: `Serial.println(yEkseni)`) parçalar da gelir: pencerede
+       değişkenin adı çip olur (değeri sahne uydurmaz). */
+    const seri = [];
+    c.replace(/Serial\.print(?:ln)?\(\s*(?:"([^"]*)"|([A-Za-z_]\w*))\s*\)/g, function (tum, yazi, ad) {
+      seri.push(yazi !== undefined ? { metin: yazi } : { degisken: ad });
+      return tum;
+    });
+    if (seri.length) {
+      const metin = seri.map(function (p) { return p.metin || ''; }).join('');
+      return seri.some(function (p) { return p.degisken; }) ? { tip: 'seri', metin: metin, parcalar: seri } : { tip: 'seri', metin: metin };
+    }
     if ((m = /digitalRead\(\s*(\w+)\s*\)/.exec(c)) && pinOf(m[1])) return { tip: 'oku', ad: m[1], pin: pinOf(m[1]) };
     return null;
   }
+
+  /* Kod ekranda METİN olarak durur: `#include <Deneyap_KumandaKolu.h>` kaçışsız yazılsa
+     tarayıcı <…>'yı etiket sanıp yutardı (plan 2026-10-19 §6.2). Bugünkü `->` aynı görünür. */
+  function kacisHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function kacisAttr(s) { return kacisHtml(s).replace(/"/g, '&quot;'); }
+  /* Seri satırlarında {sayi}: sahne sayı uydurmaz, yerinde "sayı" yer tutucusu (kurulum-sahne.js sayiYer ile aynı). */
+  const SAYI_YER = '<span class="ks-sayi-yer">sayı</span>';
+  /* Seri Port Ekranı'nın hızı: Ders 2.1'de 115200 seçildi (IDE birliği: 1.1/2.1'den sonraki her Seri Port Ekranı bu hızda). */
+  const SERI_HIZ = 115200;
+  /* Küçük Seri Port Ekranı (KurulumSahne.seriKirpim) gerçek boyda (1x); dar ekranda (telefon) kendi kutusunda yatay kayar, sayfa
+     kaymaz. Sorunun baktığı yer görünsün: data-kaydir="sag" (hata kartı, Serial.begin) → başta sağ uç, hız kutusu. Geniş ekranda
+     kayma yok, etkisiz. İçerik yerleşince çağrılır. */
+  function kirpimKaydir(kok) {
+    if (!kok || !kok.querySelectorAll) return;
+    kok.querySelectorAll('.ks-kirpim[data-kaydir="sag"]').forEach(function (k) { k.scrollLeft = k.scrollWidth; });
+  }
+  /* Derse özgü ekran metinleri (cfg.metinler, plan §6.3): verilmezse bugünkü LED metni. */
+  function metin(ad, varsayilan) { return (cfg && cfg.metinler && cfg.metinler[ad]) || varsayilan; }
 
   function sn(ms) {
     const s = ms / 1000;
@@ -487,7 +616,8 @@ window.LessonEngine = (function () {
   function ledImg(renk, acik) {
     return `<img class="ks-led${acik ? ' is-acik' : ''}" src="assets/img/kod/led-${renk}-${acik ? 'acik' : 'kapali'}.webp" alt="" draggable="false">`;
   }
-  function kodSahneHtml(e) {
+  /* onek: sayfada benzersiz IDE kimlik öneki (Koda Tıkla 'kt', Merak 'mk'; Seri Port Ekranı kırpımı kimlik taşır). */
+  function kodSahneHtml(e, onek) {
     if (!e) return '';
     const cip = (pin, ek) => `<span class="ks-cip">${pin}${ek ? ' <small>' + ek + '</small>' : ''}</span>`;
     if (e.tip === 'yaz') {
@@ -502,17 +632,107 @@ window.LessonEngine = (function () {
     }
     if (e.tip === 'bekle') {
       const tur = e.ms / 1000;
-      const cizgi = Array.from({ length: 12 }, (_, k) => `<line x1="50" y1="${k % 3 ? 16 : 13}" x2="50" y2="21" transform="rotate(${k * 30} 50 50)"/>`).join('');
+      const cizgi = SAAT_CIZGI;
       return `<div class="ks ks-bekle" data-tip="bekle" data-ms="${e.ms}"><span class="ks-saat"><img src="assets/img/kod/kronometre.webp" alt="" draggable="false"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="ks-cizgi">${cizgi}</g><line class="ks-ibre" x1="50" y1="50" x2="50" y2="22" style="transform: rotate(${(tur % 1) * 360}deg)"/><circle class="ks-merkez" cx="50" cy="50" r="3"/></svg></span><span class="ks-not"><b>${e.ms}</b> ms = ${sn(e.ms)} bekle</span></div>`;
     }
     if (e.tip === 'baslat' || e.tip === 'seri') {
-      const govde = e.tip === 'seri'
-        ? `<span class="ks-satir">${e.metin}</span>`
-        : `<span class="ks-hiz">${e.hiz} baud</span><span class="ks-nokta"><i></i><i></i><i></i></span>`;
-      return `<div class="ks ks-seri" data-tip="${e.tip}"><span class="ks-pencere"><span class="ks-pencere-baslik">Seri Monitör</span>${govde}</span><span class="ks-not">${e.tip === 'seri' ? 'Bilgisayara yazı gider' : 'Kart ile bilgisayar konuşmaya başlar'}</span></div>`;
+      /* IDE BİRLİĞİ (2026-10-26; talimat .superpowers/sdd/2026-10-25-ide-birligi §2.4): Seri Port Ekranı Ders 1.1'in IDE'sinin
+         KENDİSİ (KurulumSahne.seriKirpim: gerçek IDE'nin en küçük penceresinin alt paneli, her zaman 1x); ikinci bir IDE çizimi
+         yok. IDE'de olmayan bir şey kırpımın İÇİNE girmez: "konuşma başladı" kırpımın DIŞINDA sitenin baglan diliyle (Kart çipi +
+         akan tel); değişkenli satırda gövdede "sayı" yer tutucusu (6.1 Adım 5 sahnesi ve hata kartıyla aynı), değişkenin adı notta.
+         kurulum-sahne.js yüklenmemişse sahne gösterilmez (sessiz bozuk çizim yok). */
+      const KS = window.KurulumSahne;
+      if (!KS || typeof KS.seriKirpim !== 'function') {
+        console.error('LessonEngine: kurulum-sahne.js yüklenmemiş; Seri Port Ekranı sahnesi gösterilmedi.');
+        return '';
+      }
+      const p = onek || 'kt';
+      if (e.tip === 'baslat') {
+        return `<div class="ks ks-seri" data-tip="baslat">${cip('Kart')}<span class="ks-tel is-akim"><i></i><i></i><i></i></span>` +
+          KS.seriKirpim({ p: p, hiz: e.hiz, satirSayisi: 0, kaydir: 'sag' }) + `<span class="ks-not">Kart ile bilgisayar konuşmaya başlar</span></div>`;
+      }
+      if (e.parcalar) {
+        // Değişkenli satır: yazı parçaları yazı, değişkenin yerinde "sayı" (değeri sahne uydurmaz); adı notta çip.
+        const satir = e.parcalar.map((x) => x.degisken ? SAYI_YER : `<span class="ks-yazi">${kacisHtml(x.metin)}</span>`).join('');
+        const adlar = e.parcalar.filter((x) => x.degisken).map((x) => `<span class="ks-cip ks-degisken">${kacisHtml(x.degisken)}</span>`).join(', ');
+        return `<div class="ks ks-seri" data-tip="seri">` + KS.seriKirpim({ p: p, hiz: SERI_HIZ, satirlar: [satir], satirSayisi: 1 }) +
+          `<span class="ks-not">Bilgisayara ${adlar} değişkeninin değeri gider</span></div>`;
+      }
+      return `<div class="ks ks-seri" data-tip="seri">` + KS.seriKirpim({ p: p, hiz: SERI_HIZ, satirlar: [kacisHtml(e.metin)], satirSayisi: 1 }) +
+        `<span class="ks-not">Bilgisayara yazı gider</span></div>`;
+    }
+    /* Hazır araç sahneleri (6.1+). Resim boyu öznitelikte (yeni CSS yok; öbür kod görselleriyle aynı 256 px kaynak). */
+    const aracResmi = (tur, boy) => ARACLAR[tur]
+      ? `<img class="ks-arac-resim" src="${ARACLAR[tur].resim}" width="${boy}" height="${boy}" alt="" draggable="false">` : '';
+    if (e.tip === 'arac') {
+      return `<div class="ks ks-isim ks-arac" data-tip="arac"><span class="ks-etiket">${kacisHtml(e.ad)}</span><span class="ks-ok" aria-hidden="true">→</span>${aracResmi(e.tur, 64)}</div>`;
+    }
+    if (e.tip === 'baglan') {
+      return `<div class="ks ks-baglan" data-tip="baglan">${cip('Kart')}<span class="ks-tel is-akim"><i></i><i></i><i></i></span>${aracResmi(e.tur, 56)}<span class="ks-cip ks-adres">${kacisHtml(e.adres)}</span><span class="ks-not">Kart ile ${(ARACLAR[e.tur] || {}).ad || 'modül'} konuşmaya başlar${e.kosul ? '; başaramazsa { } içi çalışır' : ''}</span></div>`;
+    }
+    if (e.tip === 'analogOku') {
+      return `<div class="ks ks-analog" data-tip="analogOku">${aracResmi(e.tur, 56)}${cip(e.eksen)}<span class="ks-ok" aria-hidden="true">→</span><span class="ks-deger">?</span>${e.degisken ? `<span class="ks-not"><b>${kacisHtml(e.degisken)}</b>: o anki sayı</span>` : ''}</div>`;
     }
     if (e.tip === 'oku') {
       return `<div class="ks ks-oku" data-tip="oku">${cip(e.pin)}<img class="ks-buton" src="assets/img/kart/buton-ust.webp" alt="" draggable="false"><span class="ks-not">basılı = 1, değil = 0</span></div>`;
+    }
+    /* 6.2+ sahneleri (görünüm styles.css "Koda Tıkla" bölümü). Son durum HTML'de: --parlak (sayı/255) çubuğu ve LED'in ışık
+       katmanını, --konum cetvellerdeki işareti tutar; Hareket (hareket.js kodSahne) yalnız oraya gelişi oynatır. */
+    if (e.tip === 'pwm') {
+      // Sayıda çubuk değerine dolar, LED o kadar parlar; değişkende çip + "?" (değer uydurulmaz), çubuk boş, LED sönük.
+      const sayi = typeof e.deger === 'number';
+      const p = sayi ? +(Math.max(0, Math.min(255, e.deger)) / 255).toFixed(4) : null;
+      return `<div class="ks ks-pwm" data-tip="pwm"${sayi ? ` style="--parlak: ${p}"` : ''}>${cip(e.pin)}` +
+        (sayi ? '' : `<span class="ks-cip ks-degisken">${kacisHtml(e.degisken)}</span><span class="ks-deger">?</span>`) +
+        `<span class="ks-cubuk" aria-hidden="true"><i></i></span>` +
+        `<span class="ks-pwm-led">${ledImg(e.renk, false)}<img class="ks-led ks-led-isik" src="assets/img/kod/led-${e.renk}-acik.webp" alt="" draggable="false"></span>` +
+        // Değişkenin adı "değişkenindeki sayı" diye anılır: 6.2'nin `ileri`'si Türkçede yön sözcüğü ("ileri kadar" yanlış okunurdu).
+        `<span class="ks-not">LED'e <b>${sayi ? e.deger : kacisHtml(e.degisken)}</b> ${sayi ? '' : 'değişkenindeki sayı kadar '}parlaklık gider</span></div>`;
+    }
+    if (e.tip === 'esle') {
+      // İki cetvel: üstte kaynağın aralığı, altta hedefinki; uçlar eşleşir, işaret ikisinde aynı oranda (--konum). Yalnız koddaki sayılar.
+      // Değişkenlerin adı cetvellerin çiplerinde; not adları tekrarlamaz (6.2'nin `ileri`'si "ileri aralığı" diye yön gibi okunurdu).
+      const cetvel = (ad, a, b) => `<span class="ks-cetvel" data-ad="${kacisAttr(ad)}"><span class="ks-cip ks-degisken">${kacisHtml(ad)}</span>` +
+        `<small>${a}</small><i><b class="ks-esle-isaret"></b></i><small>${b}</small></span>`;
+      return `<div class="ks ks-esle" data-tip="esle"><span class="ks-cetveller" style="--konum: 0.5">` +
+        cetvel(e.kaynak, e.aralik[0], e.aralik[1]) + cetvel(e.hedef, e.hedefAralik[0], e.hedefAralik[1]) + `</span>` +
+        `<span class="ks-not">Üstteki aralık alttakine çevrilir</span></div>`;
+    }
+    if (e.tip === 'esik') {
+      // Sayı doğrusu: yalnız eşik işaretli, koşulun doğru olduğu yan vurgulu; uçlarında sayı yok (kolun uçları kodda yok).
+      const buyuk = e.op === '>' || e.op === '>=';
+      return `<div class="ks ks-esik" data-tip="esik" data-op="${kacisAttr(e.op)}"><span class="ks-cip ks-degisken">${kacisHtml(e.ad)}</span>` +
+        `<span class="ks-dogru ${buyuk ? 'is-sag' : 'is-sol'}" aria-hidden="true"><i class="ks-dogru-yan"></i><b class="ks-esik-isaret">${e.esik}</b></span>` +
+        `<span class="ks-not">${kacisHtml(e.ad)} ${e.esik}'${ekDan(e.esik)} ${ESIK_METNI[e.op] || ''}: ${kacisHtml(e.sonra || 'içindekiler çalışır')}</span></div>`;
+    }
+    /* Robot dersleri (7.1+; görünüm styles.css "Koda Tıkla" bölümü: .ks-dur, .ks-sonsuz, .ks-motor, .ks-kadran, .ks-hata). Son
+       durum HTML'de; Hareket yalnız oraya gelişi oynatır. Fiziksel iddia yok (RK A-4): ileri/geri, sol/sağ, AO/BO yazılmaz. */
+    if (e.tip === 'dur') {
+      // "while (1) delay(100);": bekle'nin kronometresi, ibre durur; ∞ sonsuza dek.
+      return `<div class="ks ks-dur" data-tip="dur"><span class="ks-saat"><img src="assets/img/kod/kronometre.webp" alt="" draggable="false"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="ks-cizgi">${SAAT_CIZGI}</g><line class="ks-ibre" x1="50" y1="50" x2="50" y2="22"/><circle class="ks-merkez" cx="50" cy="50" r="3"/></svg></span><span class="ks-sonsuz" aria-hidden="true">∞</span><span class="ks-not">Burada sonsuza dek bekler: sonraki satırlara hiç geçmez</span></div>`;
+    }
+    if (e.tip === 'motor') {
+      const sayi = typeof e.hiz === 'number';
+      const hizCip = sayi ? '%' + e.hiz : kacisHtml(e.hizAd || '?');
+      const yonCip = typeof e.yon === 'number' ? 'yön ' + e.yon
+        : e.yonTers ? 'yön: 1 − ' + kacisHtml(e.yonAd) : 'yön: ' + kacisHtml(e.yonAd || e.yonIfade || '?');
+      let not = e.hiz === 0 ? `Hız 0: ${e.motor} durur`
+        : sayi ? `${e.motor} %${e.hiz} hızla, ${yonCip} ile döner`
+        : `${e.motor}, <b>${kacisHtml(e.hizAd)}</b> o an kaçsa o hızla döner`;
+      if (e.yonTers) not += `. 1 − ${kacisHtml(e.yonAd)}: ${kacisHtml(e.yonAd)} 1 ise 0, ${kacisHtml(e.yonAd)} 0 ise 1`;
+      return `<div class="ks ks-motor" data-tip="motor">${aracResmi(e.tur, 56)}<span class="ks-ok" aria-hidden="true">→</span>` +
+        `${cip(e.motor)}<span class="ks-cip">${hizCip}</span><span class="ks-cip">${yonCip}</span><span class="ks-not">${not}</span></div>`;
+    }
+    if (e.tip === 'hiz') {
+      // Kadran: ibre değerde, koyu sınır çizgisi (.ks-sinir) sınırda (yalnız veride sınır varsa); sayı okunamazsa ibre yok, notta adı.
+      const ibre = typeof e.deger === 'number' ? `<line class="ks-ibre" x1="50" y1="50" x2="50" y2="18" style="transform: rotate(${kadranAci(e.deger)}deg)"/>` : '';
+      const sinir = typeof e.sinir === 'number' ? `<line class="ks-sinir" x1="50" y1="11" x2="50" y2="24" style="transform: rotate(${kadranAci(e.sinir)}deg)"/>` : '';
+      const not = typeof e.deger === 'number' ? `<b>%${e.deger}</b>${typeof e.sinir === 'number' ? ' · sınır %' + e.sinir : ''}` : `<b>${kacisHtml(e.ad)}</b>`;
+      return `<div class="ks ks-kadran" data-tip="hiz"><span class="ks-saat"><img src="assets/img/kod/kadran.webp" alt="" draggable="false"><svg viewBox="0 0 100 100" aria-hidden="true">${sinir}${ibre}<circle class="ks-merkez" cx="50" cy="50" r="3"/></svg></span><span class="ks-not">${not}</span></div>`;
+    }
+    if (e.tip === 'hataKontrol') {
+      return `<div class="ks ks-hata" data-tip="hataKontrol">${cip('Kart')}<span class="ks-ok" aria-hidden="true">→</span>${aracResmi(e.tur, 56)}` +
+        `<span class="ks-deger">?</span><span class="ks-not">Sürücüye sorar: motorlarda hata var mı? 1 = var</span></div>`;
     }
     return '';
   }
@@ -528,7 +748,8 @@ window.LessonEngine = (function () {
         `<span class="ks-sira-led">${ledImg(r, (k.yanik || []).indexOf(j) !== -1)}<small>${j + 1}</small></span>`).join('')}</div>`;
     }
     if (k.tip === 'kod') {
-      const kod = k.kod.replace(k.vurgu, `<mark>${k.vurgu}</mark>`);
+      const vurgu = k.vurgu ? kacisHtml(k.vurgu) : '';
+      const kod = vurgu ? kacisHtml(k.kod).replace(vurgu, function () { return `<mark>${vurgu}</mark>`; }) : kacisHtml(k.kod);
       return `<div class="ks ks-kod"><span class="ks-pencere ks-kod-pencere"><span class="ks-pencere-baslik">Kod</span><span class="ks-satir">${kod}</span></span>${k.not ? `<span class="ks-not">${k.not}</span>` : ''}</div>`;
     }
     if (k.tip === 'okuma') {
@@ -538,7 +759,13 @@ window.LessonEngine = (function () {
         `<span class="ks-direnc${k.direnc ? '' : ' is-yok'}">10K</span>` +
         `<span class="ks-deger">${k.deger === '?' ? '?' : k.deger}</span>${ledImg(k.renk || 'kirmizi', yanik)}</div>`;
     }
-    return kodSahneHtml(k);
+    /* "ide": false (veride; 2.1 "SÃ¶NDÃ¼", 2.2 "YEÅžIL" kareleri): bozuk harfleri gösteren kare IDE ÇERÇEVESİZ, yalnız yazı.
+       Gerçek Arduino IDE 2.3.10 seri veriyi UTF-8 çözer (TextDecoder), "SÖNDÜ"yü bozmaz: tıpatıp IDE kırpımında bozuk göstermek
+       IDE'yi yanlış anlatırdı (IDE birliği K22; metin aynı, Arda'nın seçenekleri raporda). */
+    if (k.tip === 'seri' && k.ide === false) {
+      return `<div class="ks ks-seri" data-tip="seri"><span class="ks-cip">${kacisHtml(k.metin)}</span><span class="ks-not">Bilgisayara yazı gider</span></div>`;
+    }
+    return kodSahneHtml(k, 'mk');
   }
   function merakSahneHtml(kareler) {
     if (!kareler || !kareler.length) return '';
@@ -560,6 +787,7 @@ window.LessonEngine = (function () {
         k = (j + kareler.length) % kareler.length;
         const kare = kareler[k];
         kareEl.innerHTML = sahneKareHtml(kare);
+        kirpimKaydir(kareEl);
         yazi.innerHTML = kare.yazi || '';
         el.querySelectorAll('.ms-nokta').forEach((n, x) => n.classList.toggle('is-aktif', x === k));
         clearInterval(titre); titre = null;
@@ -614,7 +842,7 @@ window.LessonEngine = (function () {
           <span class="ctl-ilerleme" title="Çözdüğün satırlar"><span class="ctl-bar"><i id="ctlBar" style="width:${c.yuzde}%"></i></span><b id="ctlSayac">${c.k}/${c.n}</b></span>
         </div>
         <div class="ctl-code">${cfg.ctlLines.map((l, i) => {
-          const code = l.code === '' ? '&nbsp;' : l.code;
+          const code = l.code === '' ? '&nbsp;' : kacisHtml(l.code);
           return `<div class="ctl-line${i % 2 ? ' alt' : ''}${ctlOkundu(i) ? ' okundu' : ''}" role="button" tabindex="0" aria-label="Kod satırı ${i + 1}, açıklamasını görmek için seç" onclick="LessonEngine.selectCtlLine(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();LessonEngine.selectCtlLine(${i});}"><span class="ctl-num" data-n="${i + 1}"></span><span class="ctl-text">${code}</span></div>`;
         }).join('')}</div>
         <div class="ctl-desc" id="ctlDesc" aria-live="polite"><svg class="icon"><use href="#icon-cursor"/></svg><span id="ctlDescText">Yukarıdaki kod satırlarından birine tıkla, ne işe yaradığını öğren.</span></div>
@@ -648,9 +876,11 @@ window.LessonEngine = (function () {
       desc.appendChild(sahne);
     }
     const etki = kodEtkisi(i);
-    if (sahne) { sahne.innerHTML = kodSahneHtml(etki); sahne.hidden = !etki; }
+    // Sahnesi henüz çizilmeyen etki (ör. 'dur') boş kutu bırakmasın: kutu yalnız içerik varsa açılır.
+    const sahneHtml = kodSahneHtml(etki);
+    if (sahne) { sahne.innerHTML = sahneHtml; sahne.hidden = !sahneHtml; kirpimKaydir(sahne); }
     if (window.Hareket) Hareket.kodSatiri(satir, desc, once, yeni);
-    if (window.Hareket && etki && sahne) Hareket.kodSahne(sahne.firstElementChild, etki);
+    if (window.Hareket && sahneHtml && sahne) Hareket.kodSahne(sahne.firstElementChild, etki);
     const sayilir = ctlSayilir(i);
     if (sayilir) showToast("Bu satırın görevini öğrendin!");
 
@@ -673,7 +903,7 @@ window.LessonEngine = (function () {
   }
 
   function copyUserCode() {
-    copyWithToast(lessonCode(), 'LED Kodu Panoya Kopyalandı!', function () {
+    copyWithToast(lessonCode(), metin('kopyalandi', 'LED Kodu Panoya Kopyalandı!'), function () {
       if (window.FX) {
         FX.copied(document.getElementById('codeContainer') || document.body);
         FX.awardOnce(cfg.xpPrefix + '_copy_code', 10, 'XP');
@@ -818,7 +1048,8 @@ window.LessonEngine = (function () {
           <span><strong>${i + 1}. ${f.title}</strong> ${f.text}</span></div>`;
       }).join('')}
       <button class="ai-prompt-btn" onclick="LessonEngine.askHelpFromAI()"><svg class="icon"><use href="#icon-robot"/></svg>Hâlâ olmadı — AI yoldaşıma soracağım</button>
-      <button type="button" class="led-check-undo" onclick="LessonEngine.ledCheck(true)">Düzeldi, LED şimdi yanıyor →</button>`;
+      <button type="button" class="led-check-undo" onclick="LessonEngine.ledCheck(true)">${metin('duzeldi', 'Düzeldi, LED şimdi yanıyor →')}</button>`;
+    kirpimKaydir(box);
     if (!restore) hataSahnesiOynat();
     if (window.FX && !restore) {
       FX.sound('tick');
@@ -843,43 +1074,105 @@ window.LessonEngine = (function () {
      Seri hız hatası motion design: bozuk işaretler akar, hız 115200'e
      döner, yazı temizlenir. Ekranda hep TEK resim (karar: bkz. lesson-1-2.js).
      Metinler WiringDiagram.ERROR_ITEMS'tan; hangileri derse uyar →
-     cfg.hataSahneleri. */
+     cfg.hataSahneleri.
+     2026-10-20 (plan 2026-10-19 §6.1): cfg.hataSahneleri'nde dize kimliğin
+     yanında NESNE de olabilir: { id, tur: 'foto' | 'seri', check, fix,
+     isaret: { yanlis: [x, y], dogru: [x, y] }, yanlis?, dogru? }. Foto
+     kartında yanlis/dogru resim dosyası (assets/img/hata/ altında; yoksa
+     <id>-yanlis|dogru.webp); seri kartında yanlis bozuk yazı, dogru dersin
+     satırları. Bilinmeyen dize kimlik sessizce düşmez: console.error.
+     Seri kartın "doğru" yazısı dersin kendi çıktısı (cfg.seriDogru, {sayi}
+     yer tutucusuyla); verilmezse bugünkü KIRMIZI/YESIL. */
   const HATA_ISARET = {"reversed":{"yanlis":[0.3808,0.1755],"dogru":[0.3808,0.1755]},"short":{"yanlis":[0.3553,0.5231],"dogru":[0.3808,0.1755]},"noresistor":{"yanlis":[0.6087,0.8263],"dogru":[0.5709,0.6282]},"wrongpin":{"yanlis":[0.5936,0.7641],"dogru":[0.5047,0.7851]}};
+  /* IDE birliği (2026-10-26): kartın resmi Ders 1.1'in IDE'sinin kendisi (KurulumSahne.seriKirpim, gerçek düzende hız kutusu
+     Seri Port Ekranı'nın sağ üstünde, gövdenin üstündeki şeritte); soru IDE'nin kendi adıyla (seslendirilmez, AI'a gitmez). */
   const SERI_HATA = {
     id: 'baud',
-    check: 'Seri Monitör\'ün sağ altındaki hız <strong>115200</strong> mü?',
+    tur: 'seri',
+    check: 'Seri Port Ekranı\'nın sağ üstündeki hız kutusu <strong>115200 baud</strong> mu?',
     fix: 'Koddaki <code>Serial.begin</code> hızı ile ekrandaki hız aynı değilse yazı anlamsız işaretlere döner.'
   };
+  /* Yanlış hızda (9600) gelen anlamsız satırlar: Ders 2.1'in Seri Port Ekranı sahnesindeki satırların aynısı (ekranlar arası tek dil). */
+  const SERI_BOZUK = ['⸮⸮x⸮⸮⸮⸮', '⸮⸮⸮⸮⸮', '⸮x⸮⸮⸮⸮⸮'];
+  const bildirilenHata = new Set();
   function hataOgeleri() {
     const ids = cfg.hataSahneleri || [];
     const devre = (window.WiringDiagram && WiringDiagram.ERROR_ITEMS) || [];
-    return ids.map(function (id) {
-      return id === 'baud' ? SERI_HATA : devre.find(function (it) { return it.id === id; });
+    return ids.map(function (x) {
+      if (x && typeof x === 'object') return Object.assign({ tur: 'foto' }, x);
+      if (x === 'baud') return SERI_HATA;
+      const it = devre.find(function (o) { return o.id === x; });
+      if (!it && !bildirilenHata.has(x)) {
+        bildirilenHata.add(x);
+        console.error('LessonEngine: bilinmeyen hata sahnesi "' + x + '" (cfg.hataSahneleri); kartı çizilmedi.');
+      }
+      return it || null;
     }).filter(Boolean);
   }
-  function hataResimHtml(it) {
-    if (it.id === 'baud') {
-      return `<div class="hata-seri"><span class="ks-pencere"><span class="ks-pencere-baslik">Seri Monitör</span>
-        <span class="hs-yazi">KIRMIZI<br>YESIL</span></span>
-        <span class="hs-hiz"><span class="hs-hiz-ad">hız</span><b class="hs-hiz-deger">115200</b></span></div>`;
+  /* Seri Port Ekranı gövdesinin satırları (HTML, kaçışlı, {sayi} → "sayı"); her satır bir <div> (gerçek IDE'deki gibi). */
+  function seriSatirlar(satirlar) {
+    return satirlar.map(function (s) { return kacisHtml(s).replace(/\{sayi\}/g, SAYI_YER); });
+  }
+  function seriSatirHtml(satirlar) {
+    return satirlar.map(function (s) { return '<div>' + s + '</div>'; }).join('');
+  }
+  // doğru: dersin kendi satırları (cfg.seriDogru; kart nesnesinde dogru verilmişse o); verilmezse bugünkü KIRMIZI/YESIL
+  function seriDogruSatirlar(it) {
+    const satirlar = it.dogru != null ? [].concat(it.dogru) : cfg.seriDogru;
+    return seriSatirlar((satirlar && satirlar.length) ? satirlar : ['KIRMIZI', 'YESIL']);
+  }
+  function seriDogruHtml(it) { return seriSatirHtml(seriDogruSatirlar(it)); }
+  function seriBozukHtml(it) {
+    return seriSatirHtml(seriSatirlar(typeof it.yanlis === 'string' ? it.yanlis.split('\n') : SERI_BOZUK));
+  }
+  function hataResimHtml(it, onek) {
+    if (it.tur === 'mesaj') {
+      /* I2C mesajı (robot dersleri, plan §2.8 #3/#4): hız doğru, YAZI yanlış. Seri kartının aynı sarmalayıcısı ve kırpımı
+         (IDE birliği I10: Ders 1.1'in IDE'si, 1x); doğru satırlar önce (Kurallar: önce doğru hâl), yanlışı sarmalayıcıda. */
+      const KS = window.KurulumSahne;
+      if (!KS || typeof KS.seriKirpim !== 'function') {
+        console.error('LessonEngine: kurulum-sahne.js yüklenmemiş; Seri Port Ekranı hata kartının resmi gösterilmedi.');
+        return '';
+      }
+      const dogru = seriSatirlar([].concat(it.dogru || []));
+      return `<div class="hata-seri" data-tur="mesaj" data-dogru="${kacisAttr(seriSatirHtml(dogru))}" data-yanlis="${kacisAttr(seriSatirHtml(seriSatirlar([String(it.yanlis || '')])))}">` +
+        KS.seriKirpim({ p: onek || 'hk', hiz: SERI_HIZ, satirlar: dogru, satirSayisi: dogru.length }) + `</div>`;
     }
-    const m = HATA_ISARET[it.id] || { yanlis: [0.5, 0.5], dogru: [0.5, 0.5] };
+    if (it.tur === 'seri') {
+      /* Doğru satırların HTML'i sarmalayıcının data-dogru'sunda (hataGoster ve Hareket sonda bunu koyar); IDE bileşenine
+         ders verisi taşınmaz. kurulum-sahne.js yoksa resim gösterilmez (sessiz bozuk çizim yok). */
+      const KS = window.KurulumSahne;
+      if (!KS || typeof KS.seriKirpim !== 'function') {
+        console.error('LessonEngine: kurulum-sahne.js yüklenmemiş; Seri Port Ekranı hata kartının resmi gösterilmedi.');
+        return '';
+      }
+      const satirlar = seriDogruSatirlar(it);
+      return `<div class="hata-seri" data-dogru="${kacisAttr(seriSatirHtml(satirlar))}">` +
+        KS.seriKirpim({ p: onek || 'hk', hiz: SERI_HIZ, satirlar: satirlar, satirSayisi: 3, kaydir: 'sag' }) + `</div>`;
+    }
+    const m = it.isaret || HATA_ISARET[it.id] || { yanlis: [0.5, 0.5], dogru: [0.5, 0.5] };
     const d = m.dogru;
+    const resim = (yon) => 'assets/img/hata/' + (typeof it[yon] === 'string' ? it[yon] : it.id + '-' + yon + '.webp');
     return `<div class="hata-foto" data-yanlis="${m.yanlis.join(',')}" data-dogru="${d.join(',')}">
-        <img class="hf-yanlis" src="assets/img/hata/${it.id}-yanlis.webp" alt="" draggable="false">
-        <img class="hf-dogru" src="assets/img/hata/${it.id}-dogru.webp" alt="" draggable="false">
+        <img class="hf-yanlis" src="${kacisAttr(resim('yanlis'))}" alt="" draggable="false">
+        <img class="hf-dogru" src="${kacisAttr(resim('dogru'))}" alt="" draggable="false">
         <span class="hata-halka" style="left:${d[0] * 100}%;top:${d[1] * 100}%"></span>
       </div>`;
   }
   function hataKartlariHtml() {
     const ogeler = hataOgeleri();
     if (!ogeler.length) return '';
+    let kirpim = 0;
     return `<div class="hata-sahne">
       <p class="hata-sahne-baslik">En sık olanlar: senin tezgahın <strong>doğrusu</strong> gibi mi?</p>
       <ol class="hata-kartlar">${ogeler.map(function (it, i) {
-        return `<li class="hata-kart" data-hata="${i}">
+        // Seri kartı hep tam satır: küçük Seri Port Ekranı gerçek boyda (1x) sığsın (talimat §2.4). Kırpım kimlikleri sayfada tekil:
+        // ilk kırpımlı kart 'hk' (bugünkü derslerde tek), sonrakiler hk2, hk3 (robot: baud + mesaj).
+        const kirpimli = it.tur === 'seri' || it.tur === 'mesaj';
+        const onek = kirpimli ? (++kirpim === 1 ? 'hk' : 'hk' + kirpim) : null;
+        return `<li class="hata-kart${kirpimli ? ' is-seri' : ''}" data-hata="${i}">
           <div class="hata-soru"><span class="err-no">${i + 1}</span><span>${it.check}</span></div>
-          <div class="hata-resim is-dogru">${hataResimHtml(it)}</div>
+          <div class="hata-resim is-dogru">${hataResimHtml(it, onek)}</div>
           <span class="hata-etiket is-dogru">✓ Doğrusu</span>
           <p class="err-fix">${it.fix}</p>
           <button type="button" class="err-toggle" aria-pressed="false" onclick="LessonEngine.hataCevir(${i})">Yanlışı göster</button>
@@ -903,14 +1196,14 @@ window.LessonEngine = (function () {
       const halka = foto.querySelector('.hata-halka');
       halka.style.left = (xy[0] * 100) + '%';
       halka.style.top = (xy[1] * 100) + '%';
-    } else if (!yanlis) {
-      const y = resim.querySelector('.hs-yazi'), h = resim.querySelector('.hs-hiz-deger');
-      if (y) y.innerHTML = 'KIRMIZI<br>YESIL';
-      if (h) h.textContent = '115200';
     } else {
-      const y = resim.querySelector('.hs-yazi'), h = resim.querySelector('.hs-hiz-deger');
-      if (y) y.textContent = 'ÿ⸮x⸮⸮ÿ⸮';
-      if (h) h.textContent = '9600';
+      // Seri kartı: Seri Port Ekranı'nın gövdesi ve hız kutusu (kırpımın kendi kimlikleri, kartın öneki). mesaj (I2C): hız iki
+      // hâlde de 115200 (hız hatası değil), yanlışta sarmalayıcının data-yanlis satırı.
+      const kap = resim.querySelector('.hata-seri'), mesaj = it.tur === 'mesaj';
+      const y = resim.querySelector('.ks-kirpim [id$="-satirlar"]'), h = resim.querySelector('.ks-kirpim [id$="-hizAd"]');
+      if (y) y.innerHTML = yanlis ? (mesaj ? (kap && kap.getAttribute('data-yanlis')) || '' : seriBozukHtml(it))
+        : ((kap && kap.getAttribute('data-dogru')) || seriDogruHtml(it));
+      if (h) h.textContent = (yanlis && !mesaj ? 9600 : SERI_HIZ) + ' baud';
     }
     if (window.Hareket) Hareket.hataGecis(resim, yanlis);
   }
@@ -941,7 +1234,7 @@ window.LessonEngine = (function () {
   function askHelpFromAI() {
     if (!cfg.helpPrompt) return;
     if (!window.AiSohbet) { showToast(AI_PANEL_YOK, 'warn'); return; }
-    AiSohbet.baslat({ istek: 'led', baslik: 'LED\'im yanmadı' });
+    AiSohbet.baslat({ istek: 'led', baslik: metin('yardimBaslik', 'LED\'im yanmadı') });
   }
 
   // ---------- QUIZ ----------
@@ -1210,6 +1503,10 @@ window.LessonEngine = (function () {
        (eski istek: "takılıyken 1. adıma dönünce de gelsin"); yalnız SAYFA AÇILIŞI
        1–2. adımdaysa kart tek başına (2026-10-05: "ilk açılırken 1. adımda laptop var"). */
     if (state.currentStep >= 3) document.body.dataset.kabloGoruldu = '1';
+    /* Laptop ekranı (IDE birliği, 2026-10-26): Arduino IDE'yi kuran derste (veride ideKurulumAdimi) o adıma
+       kadar tarayıcı + masaüstü, sonra IDE; öbür derslerde açılıştan IDE. Kurulan IDE geri dönünce de kalır
+       (kabloGoruldu gibi). Okuyanlar: styles.css (2B), kart-sahne3b.js (3B). */
+    if (!cfg.ideKurulumAdimi || state.currentStep >= cfg.ideKurulumAdimi) document.body.dataset.ideKuruldu = '1';
     const allowed = maxAllowedStep();
     document.querySelectorAll('#stepDots .step-dot').forEach(function (dot) {
       const step = parseInt(dot.dataset.dot, 10) || 0;
@@ -1347,7 +1644,7 @@ window.LessonEngine = (function () {
     initAccordions,
     renderMaterials, materialsReady,
     pinMapHtml, togglePinMap,
-    clickToLearnHtml, selectCtlLine, kodEtkisi, merakSahneHtml, merakSahneKur, hataCevir, copyUserCode, lessonCode,
+    clickToLearnHtml, selectCtlLine, kodEtkisi, kadranAci, merakSahneHtml, merakSahneKur, hataCevir, copyUserCode, lessonCode,
     toggleAiPrompts, copyPrompt,
     ledCheckHtml, ledCheck, restoreLedCheck, askHelpFromAI,
     paintAiSection,

@@ -26,6 +26,8 @@ window.LESSON_DATA_1_1 = {
       }
     }
   },
+  "//ideKurulumAdimi": "IDE birligi (2026-10-26): Arduino IDE bu derste kurulur (Adim 4). Sol paneldeki laptopun ekrani bu adima kadar tarayici + masaustu (IDE kurulmadan), bu adimdan itibaren bu dersin IDE'sinin kendi goruntusu (tools/ide-ekran-uret.mjs). Oteki derslerde alan yok: acilistan IDE. lesson-engine.js paintDots -> body[data-ide-kuruldu] (styles.css, kart-sahne3b.js). Istenmezse alan kalkar: hep IDE.",
+  "ideKurulumAdimi": 4,
   "pinMap": {
     "title": "Işık hangi pinde?",
     "body": "Yaktığın ışık kartın <strong>içinde</strong> duruyor. Diyagramda en solda alta bak: <strong>RGBLED</strong> yazan kutu. Yanındaki yıldız “bu pin dışarı çıkarılmamış” demek — yani ona kablo takacağın bir delik yok. Kod onu deliğinden değil, adından bulur.",
@@ -40,7 +42,7 @@ window.LESSON_DATA_1_1 = {
     "fixesIntro": "<strong>Olur böyle, hiç sorun değil.</strong> Sırayla şunlara bak:",
     "fixes": [
       { "icon": "plug", "title": "Kablo.", "text": "Kartın üzerindeki kırmızı ışık yanıyor mu? Yanmıyorsa kablo sadece şarj kablosu olabilir — başka bir kablo dene." },
-      { "icon": "box", "title": "Kart ve port.", "text": "Arduino'da <code>Araçlar &gt; Kart</code> \"Deneyap Mini v2\" mi? <code>Araçlar &gt; Port</code>'ta bir seçenek var mı?" },
+      { "icon": "box", "title": "Kart ve port.", "text": "Arduino'da üstteki kart kutusunda \"Deneyap Mini v2\" yazıyor mu, alttaki çubukta bir <code>COM</code> portu var mı?" },
       { "icon": "clipboard", "title": "Kodu tekrar yükle.", "text": "Kodu yeniden kopyala, yapıştır ve <strong>Yükle</strong>'ye bir daha bas." }
     ]
   },

@@ -76,6 +76,14 @@
     });
   })();
 
+  /* GEÇİCİ (S1): Modül 6'nın rengi sarı (styles.css [data-modul="6"]), Arda'nın onayı bekleniyor. Öbür aday
+     adreste, gerçek sayfada karşılaştırmak için: ?m6=acikmavi → <html data-m6> (styles.css GEÇİCİ bloğu;
+     6.1 sayfası ve portalın Modül 6 kutusu). Başka dersin modülü değişmez. Arda onaylayınca silinir. */
+  (function () {
+    var m = /[?&]m6=(acikmavi)(?=&|#|$)/.exec(String(location.search || ''));
+    if (m) kok.setAttribute('data-m6', m[1]);
+  })();
+
   // Seçim yapılmadıysa sistem değişince (ör. akşam otomatik koyu) takip et.
   try {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {

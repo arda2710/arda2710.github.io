@@ -15,6 +15,8 @@ window.LESSON_DATA_2_1 = {
     "rozetAlt": "Deneyap Atölyem - Seri Monitör dersini başarıyla tamamladın! Kartın artık sana ne yaptığını söylüyor.",
     "kutlamaAlt": "Ders 2.1 tamamlandı: kartın bilgisayara yazı gönderdi!",
     "seriSahne": true,
+    "//seriDogru": "Olmadı hız kartının doğru hâli: Seri Port Ekranı'nda dersin kendi satırları (koddaki Serial.println metinleri; IDE birliği 2026-10-26). Yoksa kart 2.2'nin KIRMIZI/YESIL'ini gösteriyordu.",
+    "seriDogru": ["YANDI", "SONDU"],
     "ledSirasi": [
       { "pin": "D5", "renk": { "kapali": "#7A2A24", "yanik": "#FF3B26", "isik": "#FF5A45" } }
     ],
@@ -54,7 +56,7 @@ window.LESSON_DATA_2_1 = {
       {
         "icon": "wrench",
         "title": "LED yanıyor ama ekran boş mu?",
-        "text": "Önce kodun karta yüklendiğine bak. Sonra <strong>Araçlar &gt; Port</strong>'ta kartın portu seçili mi, açtığın pencere <strong>Seri Port Ekranı</strong> mı?"
+        "text": "Önce kodun karta yüklendiğine bak. Sonra alttaki çubukta kartın <strong>COM</strong> portu yazıyor mu, açtığın pencere <strong>Seri Port Ekranı</strong> mı?"
       },
       {
         "icon": "alert",
@@ -195,7 +197,7 @@ window.LESSON_DATA_2_1 = {
   ],
   "merakKosesi": {
     "baslik": "Merak Köşesi: Serial ve nokta",
-    "sahne": [{"tip": "baslat", "hiz": 115200, "yazi": "<code>Serial.begin</code>: bağlantıyı başlatır."}, {"tip": "seri", "metin": "YANDI", "yazi": "<code>Serial.println</code>: yazı gönderir."}, {"tip": "seri", "metin": "SONDU", "yazi": "<code>SONDU</code> bilerek Türkçe harfsiz yazıldı."}, {"tip": "seri", "metin": "SÃ¶NDÃ¼", "yazi": "<code>SÖNDÜ</code> yazsaydık bazı ekranlarda böyle görünebilirdi. Kod bozuk değil, harfler uyuşmamış."}],
+    "sahne": [{"tip": "baslat", "hiz": 115200, "yazi": "<code>Serial.begin</code>: bağlantıyı başlatır."}, {"tip": "seri", "metin": "YANDI", "yazi": "<code>Serial.println</code>: yazı gönderir."}, {"tip": "seri", "metin": "SONDU", "yazi": "<code>SONDU</code> bilerek Türkçe harfsiz yazıldı."}, {"tip": "seri", "metin": "SÃ¶NDÃ¼", "ide": false, "//ide": "IDE çerçevesiz kare (IDE birliği K22): gerçek Arduino IDE 2.3.10 seri veriyi UTF-8 çözer, bu harfleri BOZMAZ; tıpatıp IDE kırpımında bozuk göstermek IDE'yi yanlış anlatırdı. Yazı aynı; seçenekler Arda'da (kare kalksın / metin değişsin).", "yazi": "<code>SÖNDÜ</code> yazsaydık bazı ekranlarda böyle görünebilirdi. Kod bozuk değil, harfler uyuşmamış."}],
     "metin": "<code>Serial</code>, kartın bilgisayarla konuşmasını sağlayan hazır bir araç. Noktadan sonraki ad bu araca hangi işi yaptıracağını seçer: <code>Serial.begin</code> bağlantıyı başlatır, <code>Serial.println</code> yazı gönderir. Bu yapının nasıl kurulduğu fonksiyon konusunda tam açılacak. <code>SONDU</code> bilerek Türkçe harfsiz yazıldı: <code>SÖNDÜ</code> bazı ekranlarda bozuk görünebilir. Bu, kodun bozulduğu anlamına gelmez; yalnız harfler uyuşmamıştır."
   },
   "ctlLines": [
@@ -207,7 +209,7 @@ window.LESSON_DATA_2_1 = {
     { "code": "// Kart çalışırken bilgisayara yazı gönderebilir; gönderilen yazıları Seri Monitör gösterir.", "desc": "Bu dersin yeni fikri: kart bilgisayara yazı gönderebilir. <strong>Seri Monitör</strong> o yazıları gösteren Arduino IDE penceresi." },
     { "code": "// 115200, kart ile Seri Monitör'ün ortak konuşma hızıdır; iki tarafta da aynı olmalıdır.", "desc": "Hız iki tarafta aynı değilse ekranda anlamsız işaretler çıkar." },
     { "code": "// Serial.println, tırnak içindeki yazıyı gönderir ve sonraki yazı için yeni satıra geçer.", "desc": "<code>println</code>'deki <code>ln</code>: yazıdan sonra yeni satıra geç." },
-    { "code": "const int led = D5;", "desc": "Kart üzerinde D5 yazan pine <code>led</code> adı verilir. Pin adı bir kez yazıldığı için kod daha kolay okunur. Kartta bu pinin yanında <strong>MI</strong> yazar." },
+    { "code": "const int led = D5;", "desc": "Kartta <strong>MI</strong> yazan pine (kodda <code>D5</code>) <code>led</code> adı verilir. Pin adı bir kez yazıldığı için kod daha kolay okunur." },
     { "code": "", "desc": "Boş satır." },
     { "code": "void setup() {", "desc": "<strong>Kara kutu:</strong> <code>void</code>, bu kod bölümünün sonunda değer verilmediğini belirtir; fonksiyon konusunda tam açılacak." },
     { "code": "  pinMode(led, OUTPUT);", "desc": "<strong>Kara kutu:</strong> <code>OUTPUT</code>, pinin dışarıya elektrik göndereceğini belirtir; buton dersinde <code>INPUT</code> ile birlikte tam açılacak." },

@@ -42,7 +42,7 @@ window.LESSON_DATA_1_3 = {
       {
         "icon": "wrench",
         "title": "Kod gerçekten yüklendi mi?",
-        "text": "<strong>Araçlar &gt; Kart</strong>'ta Deneyap Mini v2, <strong>Araçlar &gt; Port</strong>'ta bir port seçili mi? USB kablosu yalnızca şarj kablosu olmasın, veri de taşımalı."
+        "text": "Üstteki kart kutusunda <strong>Deneyap Mini v2</strong>, alttaki çubukta bir <strong>COM</strong> portu yazıyor mu? USB kablosu yalnızca şarj kablosu olmasın, veri de taşımalı."
       }
     ]
   },
@@ -115,7 +115,7 @@ window.LESSON_DATA_1_3 = {
       "adim3": ["jumper", "kart"],
       "xray": true,
       "neden": "Elektriği karttan LED'e bu kablo taşır.",
-      "nereye": "Bir ucu kartın <b>D5</b> yazan pinine — kartta <b>MI</b> yazar. Öbür ucu LED'in <b>UZUN</b> bacağının sütununa.",
+      "nereye": "Bir ucu kartın <b>MI</b> yazan pinine (kodda D5). Öbür ucu LED'in <b>UZUN</b> bacağının sütununa.",
       "kontrol": "Kablo ile LED'in uzun bacağı aynı sütunda mı?"
     },
     {

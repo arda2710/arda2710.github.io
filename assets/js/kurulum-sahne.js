@@ -43,6 +43,9 @@
   var AZ_HAREKET = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function kis(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+  /* Akan satırlarda {sayi}: sahne sayı uydurmaz (plan 2026-10-19 §3), yerine "sayı" yer tutucusu.
+     Kaçıştan SONRA uygulanır: kendi etiketi kaçmasın. */
+  function sayiYer(h) { return h.replace(/\{sayi\}/g, '<span class="ks-sayi-yer">sayı</span>'); }
   function yumusak(x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
   function ara(a, b, p) { return a + (b - a) * p; }
   function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -302,6 +305,15 @@
   }
   // imleç kodun sonunda: "Satır 15, Sütun 2"
   function sonKonum(satirlar) { return 'Satır ' + satirlar.length + ', Sütun ' + (satirlar[satirlar.length - 1].length + 1); }
+  // yüklenmiş kod: editörde tek açık blok (2.x ve 6.x seri sahneleri)
+  function kodBlok(satirlar, sec) { return '<div class="ks-kodblok on">' + kodHtml(satirlar, sec) + '</div>'; }
+
+  /* ---------- IDE BİRLİĞİ (Arda 2026-10-25: "ide uygulaması ders 1.1 deki gibi tıpatıp aynısı olacak bütün derslerde") ----------
+     Derste IDE görünen her an bu dosyanın ide() iskeleti ve aşağıdaki parçalarla kurulur; ikinci, benzer bir IDE çizimi
+     yoktur (.superpowers/sdd/2026-10-25-ide-birligi/talimat.md). KURULUM_SONU = Ders 1.1 kurulumunun bitiş hâli (Adım 4'ün
+     sonu): Türkçe arayüz, kart "Deneyap Mini v2", durum çubuğunda "- COM4", hata ayıklayıcı destekli kart. 1.1'den sonraki her
+     IDE anı bundan başlar: ide(Object.assign({}, KURULUM_SONU, {...})). */
+  var KURULUM_SONU = Object.freeze({ tr: true, kart: 'Deneyap Mini v2', durumPort: '- COM4', hata: true });
 
   /* ============================================================
      SAHNELER
@@ -704,18 +716,35 @@
       '</div>' +
     '</div>';
   }
+  /* Alt panel "Çıkış" (output-channel): acik → görünür; hazirSatirlar verilirse gövde o satırlarla dolu (kimliksiz),
+     verilmezse boş ve #p-satirlar kimlikli (satirlar olayı akıtır). */
+  function ciktiPanel(p, acik, hazirSatirlar) {
+    return '<div class="ks-cikti' + (acik ? ' on' : '') + '" id="' + p + '-cikti"><div class="ks-cikti-bas"><span class="ks-panel-sekme on">Çıkış</span>' +
+      '<span class="ks-panel-araclar">' + ik('temizle') + ik('kilitAcik') + '</span></div>' +
+      (hazirSatirlar
+        ? '<div class="ks-cikti-govde">' + hazirSatirlar.map(function (s) { return '<div>' + kacis(s) + '</div>'; }).join('') + '</div></div>'
+        : '<div class="ks-cikti-govde" id="' + p + '-satirlar"></div></div>');
+  }
+  /* Sol yan panel (Kart Yöneticisi / Kütüphane Yöneticisi; list-widget): başlık, arama kutusu, filtre satırları
+     ([etiket, değer] → "Tür:" "Tümü" seçicisi), paket listesi (paket() çıktıları). */
+  function yanPanel(o) {
+    var p = o.p;
+    return '<div class="ks-yanpanel" id="' + p + '-panel">' +
+      '<div class="ks-yanpanel-bas">' + kacis(o.baslik) + '</div>' +
+      '<div class="ks-kutu ks-ara" id="' + p + '-ara"><span id="' + p + '-araMetin"></span><span class="ks-ara-ipucu on" id="' + p + '-araIpucu">Aramayı Filtrele...</span></div>' +
+      (o.filtreler || []).map(function (f) {
+        return '<div class="ks-tur"><span>' + kacis(f[0]) + '</span><span class="ks-secim"><span>' + kacis(f[1]) + '</span><i class="ks-ik ks-sec-ok">' + PEN.asagi + '</i></span></div>';
+      }).join('') +
+      '<div class="ks-paketler">' + (o.paketler || '') + '</div>' +
+    '</div>';
+  }
   SAHNELER.kart = {
     sure: 43.6,
     imlecBas: [640, 380],
     html: function () {
       return ide({
         p: 's3', tr: true, kart: 'Kart Seç', kod: kodHtml(VARSAYILAN_KOD, { etkin: 1 }),
-        panel:
-          '<div class="ks-yanpanel" id="s3-panel">' +
-            '<div class="ks-yanpanel-bas">KART YÖNETICISI</div>' +
-            '<div class="ks-kutu ks-ara" id="s3-ara"><span id="s3-araMetin"></span><span class="ks-ara-ipucu on" id="s3-araIpucu">Aramayı Filtrele...</span></div>' +
-            '<div class="ks-tur"><span>Tür:</span><span class="ks-secim"><span>Tümü</span><i class="ks-ik ks-sec-ok">' + PEN.asagi + '</i></span></div>' +
-            '<div class="ks-paketler">' +
+        panel: yanPanel({ p: 's3', baslik: 'KART YÖNETICISI', filtreler: [['Tür:', 'Tümü']], paketler:
               paket({ id: 's3-p1', sinif: 'ks-eski on', ad: 'Arduino AVR Boards', yazar: 'Arduino', kuruldu: true, surum: '1.8.8',
                 aciklama: 'Boards included in this package: Arduino Gemma, Arduino Yún, Arduino Duemilanove or...', surumSec: '1.8.8' }) +
               paket({ id: 's3-p2', sinif: 'ks-eski on', ad: 'Arduino ESP32 Boards', yazar: 'Arduino', surum: '2.0.18',
@@ -724,13 +753,8 @@
                 aciklama: 'Boards included in this package: Arduino Edge Control', surumSec: '4.6.0' }) +
               paket({ id: 's3-pd', sinif: 'ks-deneyap', ad: 'Deneyap Gelistirme Kartlari', yazar: 'Turkish...', uc: true, surum: '2.0.1', yukluId: 's3-yuklu',
                 aciklamaId: 's3-pdAciklama', aciklama: 'Boards included in this package: Deneyap Kart, Deneyap Kart v2, Deneyap Kart 1A, Deneyap Kart...',
-                surumSec: '2.0.1', btnId: 's3-kurBtn', btnYaziId: 's3-kurYazi' }) +
-            '</div>' +
-          '</div>',
-        cikti:
-          '<div class="ks-cikti" id="s3-cikti"><div class="ks-cikti-bas"><span class="ks-panel-sekme on">Çıkış</span>' +
-            '<span class="ks-panel-araclar">' + ik('temizle') + ik('kilitAcik') + '</span></div>' +
-            '<div class="ks-cikti-govde" id="s3-satirlar"></div></div>',
+                surumSec: '2.0.1', btnId: 's3-kurBtn', btnYaziId: 's3-kurYazi' }) }),
+        cikti: ciktiPanel('s3', false),
         ek:
           // kart seçicinin hemen altına yapışık liste (boards-toolbar-item.tsx)
           '<div class="ks-acilir ks-kartmenu" id="s3-kartMenu">' +
@@ -920,14 +944,11 @@
     imlecBas: [900, 500],
     html: function () {
       var ders = dersKodu();
-      return ide({
-        p: 's4', tr: true, kart: 'Deneyap Mini v2', durumPort: '- COM4', hata: true,
+      return ide(Object.assign({}, KURULUM_SONU, {
+        p: 's4',
         kod: '<div class="ks-kodblok on" id="s4-eski">' + kodHtml(VARSAYILAN_KOD, { etkin: 1, bosluk: true }) + '</div>' +
              '<div class="ks-kodblok" id="s4-yeni">' + kodHtml(ders, { etkin: 'son' }) + '</div>',
-        cikti:
-          '<div class="ks-cikti on" id="s4-cikti"><div class="ks-cikti-bas"><span class="ks-panel-sekme on">Çıkış</span>' +
-            '<span class="ks-panel-araclar">' + ik('temizle') + ik('kilitAcik') + '</span></div>' +
-            '<div class="ks-cikti-govde" id="s4-satirlar"></div></div>',
+        cikti: ciktiPanel('s4', true),
         ek:
           // editöre sağ tık: Windows 11 yerel menüsü imleç noktasında; "Paste" gerçekte de çevrilmemiş
           '<div class="ks-acilir ks-bag" id="s4-bag">' + winMenu([
@@ -960,7 +981,7 @@
           bildirim('s4-bildirimYukle', 'Yükleniyor...', 'ilerleme') +
           bildirim('s4-bildirim', 'Yükleme bitti.', 'bilgi') +
           '<div class="ks-gizli-veri" data-cikti="' + kacis(JSON.stringify(YUKLEME_SATIRLARI)) + '"></div>'
-      });
+      }));
     },
     olaylar: [].concat(
       [{ t: 0, bolum: 'Kodu karta yükle', no: '4 / 4', bitis: 2.6 }],
@@ -1045,13 +1066,12 @@
      "Yeni Satır" ve hız seçicisi (arduino-select), satırlar gövdeye akar.
      ------------------------------------------------------------ */
   var HIZLAR = [300, 600, 750, 1200, 2400, 4800, 9600, 19200, 31250, 38400, 57600, 74880, 115200, 230400, 250000, 460800, 500000, 921600, 1000000, 2000000];
-  function ciktiYuklendi(p) {
-    return '<div class="ks-cikti on" id="' + p + '-cikti"><div class="ks-cikti-bas"><span class="ks-panel-sekme on">Çıkış</span>' +
-      '<span class="ks-panel-araclar">' + ik('temizle') + ik('kilitAcik') + '</span></div>' +
-      '<div class="ks-cikti-govde">' + YUKLEME_SATIRLARI.slice(-9).map(function (s) { return '<div>' + kacis(s) + '</div>'; }).join('') + '</div></div>';
-  }
-  function seriPanel(p, hiz) {
-    return '<div class="ks-cikti ks-seri" id="' + p + '-seri">' +
+  // yüklemeden sonra Çıkış: açık, yükleme satırlarının sonu duruyor
+  function ciktiYuklendi(p) { return ciktiPanel(p, true, YUKLEME_SATIRLARI.slice(-9)); }
+  /* sec (isteğe bağlı): acik → panel görünür ("on"); satirlar → gövdede hazır satırlar (HTML, kaçışlı; her biri <div>). */
+  function seriPanel(p, hiz, sec) {
+    sec = sec || {};
+    return '<div class="ks-cikti ks-seri' + (sec.acik ? ' on' : '') + '" id="' + p + '-seri">' +
       '<div class="ks-cikti-bas ks-seri-bas">' +
         '<span class="ks-panel-sekme ks-seri-sekme">Çıkış</span>' +
         '<span class="ks-panel-sekme ks-seri-sekme on">' + ik('monitorSekme') + 'Seri Port Ekranı' + ik('kapat') + '</span>' +
@@ -1062,7 +1082,51 @@
         '<span class="ks-seri-sec">Yeni Satır' + ik('caret', 'ks-ok') + '</span>' +
         '<span class="ks-seri-sec ks-seri-hiz" id="' + p + '-hiz"><span id="' + p + '-hizAd">' + hiz + ' baud</span>' + ik('caret', 'ks-ok') + '</span>' +
       '</div>' +
-      '<div class="ks-cikti-govde" id="' + p + '-satirlar"></div>' +
+      '<div class="ks-cikti-govde" id="' + p + '-satirlar">' + (sec.satirlar || []).map(function (s) { return '<div>' + s + '</div>'; }).join('') + '</div>' +
+    '</div>';
+  }
+  // araç çubuğundaki Seri Port Ekranı simgesinin ipucu balonu
+  function seriIpucu(p) { return '<div class="ks-ipucu-balon ks-seri-ipucu" id="' + p + '-seriIpucu">Seri Port Ekranı</div>'; }
+  /* Seri Port Ekranı'nı açış (Ders 2.2'nin kalıbı; 6.x seri sahneleri de): yerel zaman, bölüm kartından sonra parca() ile.
+     Sağ üstteki simge → Çıkış kapanır, Seri Port Ekranı sekmesi açılır → hız kutusu (115200, 2.1'de seçildi). */
+  function seriAcilisOlaylari(p) {
+    var h = function (ad) { return '#' + p + '-' + ad; };
+    return [
+      { t: 0.3, alt: 'Kod karta yüklendi. Sağ üstteki düğme: Seri Port Ekranı', bitis: 3.4 },
+      { t: 0.2, kam: h('seriIkon'), z: 2.5, d: 1.0 },
+      { t: 1.6, imlec: h('seriIkon'), d: 1.1 },
+      { t: 1.6, sinif: h('seriIkon'), ad: 'ks-uzerinde', var: true },
+      { t: 1.7, ac: h('seriIpucu') },
+      { t: 2.3, tik: 'sol' },
+      { t: 2.5, kapa: h('seriIpucu') },
+      { t: 2.5, sinif: h('seriIkon'), ad: 'ks-uzerinde', var: false },
+      { t: 2.6, kapa: h('cikti') }, { t: 2.6, ac: h('seri') },
+      { t: 2.7, kam: h('hiz'), z: 1.6, d: 1.0 },
+      { t: 3.0, vurgu: h('hiz'), bitis: 4.8 },
+      { t: 3.0, alt: 'Hız 115200: Ders 2.1’deki gibi, koddaki Serial.begin(115200) ile aynı', bitis: 5.0 }
+    ];
+  }
+
+  /* ---------- Küçük Seri Port Ekranı (hata kartı, Koda Tıkla, Merak; IDE birliği I10/I11) ----------
+     Ders 1.1'in IDE'sinin KENDİSİ (ide() + seriPanel), gerçek Arduino IDE 2.3.10'un izin verdiği en küçük pencerede
+     (resources/app/lib/backend/electron-main.js getDefaultOptions: minWidth 680, minHeight 593); yalnız alt panel (Seri Port
+     Ekranı) görünür, HER ZAMAN 1x (Kurallar: ekrana sığsın diye otomatik küçültme yok; Arda kararı 3: gerçek boy). Kabına
+     sığmazsa (telefon) DIŞ kutusunda yatay kayar, sayfa kaymaz. Sahne motoru (bagla) kullanılmaz: durağan; hareketi Hareket verir.
+     o.p: sayfada benzersiz önek (hata kartı 'hk', Koda Tıkla 'kt', Merak 'mk') · o.hiz · o.satirlar: gövdenin HTML satırları
+     (kaçışlı; {sayi} yerine .ks-sayi-yer) · o.satirSayisi: görünen satır (0: yalnız sekmeler + şerit) · o.en / o.Hp: pencere
+     (ürün yolu hep 680 × 593); o.kaydir 'sag': dar kapta dış kutu başta sağ uca kaydırılır (hız kutusu görünsün; kaydırmayı
+     çağıran yapar, data-kaydir). Panelin üstü Hp − 22 (durum çubuğu) − 210 (alt panel); boy = kenar çizgisi 1 + sekmeler 32 +
+     şerit 32 (+ satır varsa gövde dolgusu 5 + 18 × satır + 5). Ölçüldü (2026-10-26, 2.1 hata kartı): pencere 632 × 129, panel üstü 0,
+     satırlar 70 / 88 / 106, hız kutusu x 507 (penceresinde 555) 120 × 27. */
+  function seriKirpim(o) {
+    var p = o.p, en = o.en || 680, Hp = o.Hp || 593, n = o.satirSayisi || 0;
+    var ust = Hp - 22 - 210, boy = 1 + 32 + 32 + (n ? 5 + 18 * n + 5 : 0);
+    return '<div class="ks-kirpim" data-p="' + p + '"' + (o.kaydir ? ' data-kaydir="' + o.kaydir + '"' : '') + ' aria-hidden="true">' +
+      '<div class="ks-kirpim-pencere" style="width:' + (en - 48) + 'px;height:' + boy + 'px">' +
+        '<div class="ks-tuval ks-kirpim-tuval" style="width:' + en + 'px;height:' + Hp + 'px;left:-48px;top:-' + ust + 'px">' +
+          ide(Object.assign({}, KURULUM_SONU, { p: p, kod: '', cikti: seriPanel(p, o.hiz, { acik: true, satirlar: o.satirlar }) })) +
+        '</div>' +
+      '</div>' +
     '</div>';
   }
 
@@ -1080,12 +1144,12 @@
     imlecBas: [700, 420],
     html: function () {
       var ders = dersKodu();
-      return ide({
-        p: 's5', tr: true, kart: 'Deneyap Mini v2', durumPort: '- COM4', hata: true, durum: sonKonum(ders),
-        kod: '<div class="ks-kodblok on">' + kodHtml(ders, { etkin: 'son' }) + '</div>',
+      return ide(Object.assign({}, KURULUM_SONU, {
+        p: 's5', durum: sonKonum(ders),
+        kod: kodBlok(ders, { etkin: 'son' }),
         cikti: ciktiYuklendi('s5') + seriPanel('s5', 9600),
         ek:
-          '<div class="ks-ipucu-balon ks-seri-ipucu" id="s5-seriIpucu">Seri Port Ekranı</div>' +
+          seriIpucu('s5') +
           // hız listesi (react-select menüsü): seçicinin hemen altında, 20 hız, tekerlekle kayar
           '<div class="ks-acilir ks-hiz-liste" id="s5-hizListe"><div class="ks-hiz-liste-ic" id="s5-hizListeIc">' +
             HIZLAR.map(function (h) {
@@ -1100,7 +1164,7 @@
             '</div>' +
             '<div class="ks-kartpanel-alt">1 sn yanık · 1 sn sönük</div>' +
           '</div>'
-      });
+      }));
     },
     olaylar: [].concat(
       [{ t: 0, bolum: 'Kartın yazdıklarını gör', no: 'Seri Monitör', bitis: 2.6 }],
@@ -1174,12 +1238,12 @@
     imlecBas: [700, 420],
     html: function () {
       var ders = dersKodu();
-      return ide({
-        p: 's6', tr: true, kart: 'Deneyap Mini v2', durumPort: '- COM4', hata: true, durum: sonKonum(ders),
-        kod: '<div class="ks-kodblok on">' + kodHtml(ders, { etkin: 'son' }) + '</div>',
+      return ide(Object.assign({}, KURULUM_SONU, {
+        p: 's6', durum: sonKonum(ders),
+        kod: kodBlok(ders, { etkin: 'son' }),
         cikti: ciktiYuklendi('s6') + seriPanel('s6', 115200),
         ek:
-          '<div class="ks-ipucu-balon ks-seri-ipucu" id="s6-seriIpucu">Seri Port Ekranı</div>' +
+          seriIpucu('s6') +
           '<div class="ks-kartpanel ks-seri-led ks-seri-trafik ks-ekran-sabit" id="s6-ledPanel">' +
             '<div class="ks-kartpanel-bas">Trafik lambası modülü</div>' +
             '<div class="ks-kartpanel-resim"><div class="ks-tl">' +
@@ -1188,23 +1252,11 @@
             '</div></div>' +
             '<div class="ks-kartpanel-alt">kırmızı 4 sn · yeşil 3 sn · sarı 1 sn</div>' +
           '</div>'
-      });
+      }));
     },
     olaylar: [].concat(
       [{ t: 0, bolum: 'Yanan rengi ekranda gör', no: 'Seri Monitör', bitis: 2.6 }],
-      parca(2.4, [
-        { t: 0.3, alt: 'Kod karta yüklendi. Sağ üstteki düğme: Seri Port Ekranı', bitis: 3.4 },
-        { t: 0.2, kam: '#s6-seriIkon', z: 2.5, d: 1.0 },
-        { t: 1.6, imlec: '#s6-seriIkon', d: 1.1 },
-        { t: 1.6, sinif: '#s6-seriIkon', ad: 'ks-uzerinde', var: true },
-        { t: 1.7, ac: '#s6-seriIpucu' },
-        { t: 2.3, tik: 'sol' },
-        { t: 2.5, kapa: '#s6-seriIpucu' },
-        { t: 2.5, sinif: '#s6-seriIkon', ad: 'ks-uzerinde', var: false },
-        { t: 2.6, kapa: '#s6-cikti' }, { t: 2.6, ac: '#s6-seri' },
-        { t: 2.7, kam: '#s6-hiz', z: 1.6, d: 1.0 },
-        { t: 3.0, vurgu: '#s6-hiz', bitis: 4.8 },
-        { t: 3.0, alt: 'Hız 115200: Ders 2.1’deki gibi, koddaki Serial.begin(115200) ile aynı', bitis: 5.0 },
+      parca(2.4, seriAcilisOlaylari('s6').concat([
         { t: 5.2, ac: '#s6-ledPanel' },
         // trafik paneli açılırken satırlara ve koddaki Serial.begin(115200)'e
         { t: 5.2, kam: [430, 590], z: 1.6, d: 1.0 },
@@ -1213,7 +1265,7 @@
         { t: 12.25, alt: 'Sarı yanınca SARI: yalnız 1 saniye', bitis: 13.2, ust: true },
         { t: 13.4, alt: 'Işık ve yazı aynı anda değişiyor: her println kendi renginin altında', bitis: 17.4, ust: true },
         { t: 17.6, alt: 'Sen de kendi Seri Port Ekranı’nda izle', bitis: 21.4, ust: true }
-      ]),
+      ])),
       trafikOlaylari(7.6, 2)
     )
   };
@@ -1514,7 +1566,7 @@
           var se = bul(sec);
           if (se) {
             se.innerHTML = liste.slice(0, adet).map(function (s, i) {
-              return '<div' + (i === adet - 1 ? ' class="ks-satir-yeni"' : '') + '>' + (s ? kacis(s) : '&nbsp;') + '</div>';
+              return '<div' + (i === adet - 1 ? ' class="ks-satir-yeni"' : '') + '>' + (s ? sayiYer(kacis(s)) : '&nbsp;') + '</div>';
             }).join('');
             se.scrollTop = se.scrollHeight;
           }
@@ -1733,6 +1785,17 @@
   window.KurulumSahne = {
     bagla: bagla,
     sahneler: SAHNELER,
+    /* izle-sahneleri.js (6.1+) kendi sahnelerini aynı dille yazsın diye iç yardımcılar ve IDE birliğinin ortak parçaları
+       (Ders 1.1'in IDE'sinin kendi işaretlemesinden çıkarıldı; ikinci bir IDE çizimi yazılmaz). */
+    araclar: {
+      ide: ide, kodHtml: kodHtml, dersKodu: dersKodu, parca: parca, kacis: kacis, renklendir: renklendir,
+      ik: ik, bildirim: bildirim, paket: paket, sonKonum: sonKonum, ciktiYuklendi: ciktiYuklendi, seriPanel: seriPanel,
+      varsayilanKod: function () { return VARSAYILAN_KOD.slice(); },
+      KURULUM_SONU: KURULUM_SONU, kodBlok: kodBlok, ciktiPanel: ciktiPanel, yanPanel: yanPanel, seriIpucu: seriIpucu,
+      seriAcilisOlaylari: seriAcilisOlaylari, seriKirpim: seriKirpim
+    },
+    // lesson-engine.js (hata kartı, Koda Tıkla, Merak): küçük Seri Port Ekranı
+    seriKirpim: seriKirpim,
     // video-player.js'teki adımların sırası
     adlar: ['indir', 'tercih', 'kart', 'yukle']
   };

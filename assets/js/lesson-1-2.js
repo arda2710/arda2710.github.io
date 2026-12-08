@@ -397,8 +397,8 @@ function kodOnizlemeHtml() {
 function yuklemeAdimlariHtml() {
   const adimlar = [
     'Arduino IDE\u2019yi aç, yeni dosyaya kodu yapıştır.',
-    '<b>Araçlar &gt; Kart</b>: <b>Deneyap Mini v2</b>\u2019yi seç.',
-    '<b>Araçlar &gt; Port</b>: listede görünen portu seç.',
+    'Üstteki kart kutusunda <b>Deneyap Mini v2</b> yazıyor mu bak. Yazmıyorsa kart kutusuna tıkla: <b>Başka Kart ve Port Seç</b>.',
+    'Alttaki çubukta <b>COM</b> portu yazıyor mu bak (ör. <b>COM4</b>). Yazmıyorsa <b>Başka Kart ve Port Seç</b> penceresinde portu seç.',
     'Sol üstteki <b>\u2192 Yükle</b> düğmesine bas.'
   ];
   return `

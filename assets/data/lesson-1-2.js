@@ -38,7 +38,7 @@ window.LESSON_DATA_1_2 = {
       {
         "icon": "box",
         "title": "Pin adı.",
-        "text": "Kabloyu taktığın pin ile kodda yazan pin aynı mı? Kodda <code>D5</code> yazıyorsa kablo da kartın <strong>D5</strong> pininde olmalı."
+        "text": "Kabloyu taktığın pin ile kodda yazan pin aynı mı? Kodda <code>D5</code> yazıyorsa kablo da kartın <strong>MI</strong> yazan pininde olmalı."
       }
     ]
   },
@@ -117,7 +117,7 @@ window.LESSON_DATA_1_2 = {
       "adim3": ["jumper", "kart"],
       "xray": true,
       "neden": "Elektriği karttan LED'e bu kablo taşır.",
-      "nereye": "Bir ucu kartın <b>D5</b> yazan pinine — kartta <b>MI</b> yazar. Öbür ucu LED'in <b>UZUN</b> bacağının sütununa.",
+      "nereye": "Bir ucu kartın <b>MI</b> yazan pinine (kodda D5). Öbür ucu LED'in <b>UZUN</b> bacağının sütununa.",
       "kontrol": "Kablo ile LED'in uzun bacağı aynı sütunda mı?"
     },
     {
@@ -177,7 +177,7 @@ window.LESSON_DATA_1_2 = {
     },
     {
       "code": "  pinMode(D5, OUTPUT);",
-      "desc": "D5 pinini, açıp kapatabileceğimiz bir pin yap. Ders 1.1'de böyle bir satır yoktu: oradaki ışık kartın içindeydi, hazırlanacak bir pin yoktu. Burada ışığı sen bir pine bağladın, o yüzden önce o pini hazırlıyoruz. <strong>D5 kartın üzerinde yazan pin adıdır — düz 5 yazsaydık kart bunu farklı bir pin sanırdı, bu yüzden Deneyap'ta pin isimleri hep D ile başlar.</strong>"
+      "desc": "D5 pinini, açıp kapatabileceğimiz bir pin yap. Ders 1.1'de böyle bir satır yoktu: oradaki ışık kartın içindeydi, hazırlanacak bir pin yoktu. Burada ışığı sen bir pine bağladın, o yüzden önce o pini hazırlıyoruz. <strong>D5, kartta MI yazan pinin koddaki adıdır — düz 5 yazsaydık kart bunu farklı bir pin sanırdı, bu yüzden Deneyap'ta pin isimleri hep D ile başlar.</strong>"
     },
     {
       "code": "}",

@@ -34,6 +34,14 @@
   }
   function on() { var k = kimlik(); return k ? k.on : ''; }
   function merak() { var k = kimlik(), s = k && Dersler.sonraki(k); return (s && s.merak) || ''; }
+  /* Fotoğraf çağrısı derse göre (verinin ders.metinler.mucitFoto, plan 2026-10-19 §6.3):
+     LED'siz derste "LED yanarken" demesin. Yoksa bugünkü metin. */
+  function mucitMetni() {
+    var k = kimlik(), v = k && Dersler.veri ? Dersler.veri(k) : null;
+    // ders-sira'nın birleşmiş metinleri (robot eklentisinin varsayılanları + veri; talimat §4.2); ders-sira yoksa ham veri.
+    var m = (window.DersSira && DersSira.metinler) || (v && v.ders && v.ders.metinler);
+    return (m && m.mucitFoto) || 'Kartında LED yanarken bir fotoğraf çek; rozetinin yanında dursun.';
+  }
 
   /* atolyem.js fotoAnahtari ile AYNI anahtar. */
   function fotoAnahtari() {
@@ -83,7 +91,7 @@
     var kutu = document.createElement('div');
     kutu.className = 'mucit-foto';
     kutu.innerHTML = '<div class="mucit-onizleme">' + (foto[ON] ? '<img src="' + foto[ON] + '" alt="Mucit fotoğrafın">' : '<img src="assets/img/fx/fx-yildiz.webp" alt="" class="mucit-bos">') + '</div>' +
-      '<div><b>Gerçek mucit fotoğrafı</b><span>' + (foto[ON] ? 'Fotoğrafın rozetinin yanında, Atölyem’de.' : 'Kartında LED yanarken bir fotoğraf çek; rozetinin yanında dursun.') +
+      '<div><b>Gerçek mucit fotoğrafı</b><span>' + (foto[ON] ? 'Fotoğrafın rozetinin yanında, Atölyem’de.' : mucitMetni()) +
       '</span><small>Fotoğraf yalnız bu bilgisayarda saklanır.</small>' +
       '<label class="mucit-dugme">' + (foto[ON] ? 'Yeniden çek' : 'Fotoğraf çek') + '<input type="file" accept="image/*" capture="environment" hidden></label></div>';
     alan.appendChild(kutu);
