@@ -57,6 +57,21 @@
   50%      { scale: 1.35; border-color: color-mix(in srgb, var(--wd-accent, var(--color-accent, #1D4ED8)) 35%, transparent); }
 }
 
+/* Sahne çipi (9.1: "Kumanda kolu: bu derste kullanılmaz"): kod sahnesinin hap çipi (.ks-cip renkleri); yeri veriden, ok yok. */
+.as-cip {
+  position: absolute;
+  translate: 0 -50%;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #1F2430;
+  color: #F5E6B8;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.as-cip[hidden] { display: none; }
+
 /* Adımın yakın çekimi: sahnenin içinde mutlak (.wd-adim3-panel'in konum dili: yerleşimden yer çalmaz, sahne kıpırdamaz),
    .hata-foto'nun çerçevesi ve oranı (640 / 440). Eni gerçek sahnede (4g) ölçülüp Arda'ya gösterilecek; aktif halkanın karşı
    yarısında durur (.is-sol). */

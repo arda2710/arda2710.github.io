@@ -1362,3 +1362,98 @@
    birebir olsun (ölçüldü 2026-10-26: ipucusuz sayfa düzeninde Seri Port Ekranı sekmeleri 2.1 sahnesinden farklı, ipucuyla 0 px).
    Ölçek değildir: hesaplanmış transform "none" kalır, kırpım 1x. */
 .ks-tuval.ks-kirpim-tuval { will-change: transform; }
+
+/* seriSurus (8.1 Adım 5; izle-sahneleri.js; talimat task-6-talimat-8-1.md §6.2): .ks-seri-parlak'ın kalıbı ve ölçüleri. Üstte
+   kumanda kolunun karesi (6.2'nin kutusu; R-4 4g'nin üstten aracı gelince onun resmi), altta Y'nin sayı doğrusu: Koda Tıkla'nın
+   bolge karesinin markup'ı (styles.css .ks-bolge), burada GERÇEK ölçekte: bant --alt..--ust (geriEsik / ileriEsik ÷ kolun okuma
+   ölçeği), her hâlin işareti kendi --konum'unda (y ÷ ölçek), yalnız o hâlde görünür. İki kutu üst üste Seri Port Ekranı'nın
+   üstünde biter (6.2'nin 114 px gerekçesi). Hâller (panelde is-birak, is-olu, is-i1, is-i2, is-g1, is-g2) visibility ile, geçişsiz.
+   .ks-tuval öneki: .ks-seri-kol'daki gerekçe (main 1c07010). */
+.ks-tuval .ks-seri-surus .ks-kartpanel-resim { height: auto; background: none; overflow: visible; border-radius: 0;
+  display: flex; flex-direction: column; gap: 8px; }
+.ks-tuval .ks-seri-surus .ks-surus-kol, .ks-tuval .ks-seri-surus .ks-surus-alt { position: relative; height: 114px; overflow: hidden; border-radius: 12px;
+  background: radial-gradient(circle at 50% 50%, #fff, #E9E2D7 78%); }
+.ks-tuval .ks-seri-surus .ks-surus-kol img { display: block; height: 100%; margin: 0 auto; }
+.ks-tuval .ks-seri-surus .ks-surus-alt { display: flex; align-items: center; justify-content: center; color: #11151C; }
+/* Doğru kutunun genişliğine uyar (sabit 340 px kutudan taşıp iki ucundan kırpılıyordu: "geri"/"ileri" görünmüyordu). */
+.ks-tuval .ks-seri-surus .ks-surus-bolge { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  width: 100%; padding: 0 14px; box-sizing: border-box; }
+.ks-tuval .ks-seri-surus .ks-surus-dogru { width: 100%; height: 52px; --color-text: #11151C; --color-text-dim: #4A5560; --color-border: #B9B0A2; --color-surface: #fff; }
+.ks-tuval .ks-seri-surus .ks-surus-dogru .ks-bolge-bant { left: calc(var(--alt, .38) * 100%); right: calc((1 - var(--ust, .62)) * 100%); }
+/* Bant gerçek ölçekte dar (480–540 ≈ %6): iki sayı ve adları dışa yaslanır, üst üste binmez. */
+.ks-tuval .ks-seri-surus .ks-surus-dogru .ks-esik-isaret.is-alt, .ks-tuval .ks-seri-surus .ks-surus-dogru .ks-esik-ad.is-alt { left: calc(var(--alt, .38) * 100%); translate: -100% 0; }
+.ks-tuval .ks-seri-surus .ks-surus-dogru .ks-esik-isaret.is-ust, .ks-tuval .ks-seri-surus .ks-surus-dogru .ks-esik-ad.is-ust { left: calc(var(--ust, .62) * 100%); translate: 0 0; }
+.ks-tuval .ks-seri-surus .ks-surus-dogru .ks-esik-isaret.is-alt::after { left: 100%; }
+.ks-tuval .ks-seri-surus .ks-surus-dogru .ks-esik-isaret.is-ust::after { left: 0; }
+.ks-tuval .ks-seri-surus .ks-surus-isaret {
+  position: absolute; left: calc(var(--konum, .5) * 100%); top: 20px; width: 12px; height: 12px; border-radius: 50%;
+  translate: -50% -50%; background: #F2B53A; box-shadow: 0 0 0 2px #fff, 0 0 10px rgba(242,181,58,.8); visibility: hidden; }
+.ks-tuval .ks-seri-surus .ks-surus-olu { font-family: 'Fira Code', monospace; font-size: 12px; font-weight: 700; color: #4A5560; }
+.ks-tuval .ks-seri-surus.is-birak .ks-surus-isaret[data-hal="birak"], .ks-tuval .ks-seri-surus.is-olu .ks-surus-isaret[data-hal="olu"],
+.ks-tuval .ks-seri-surus.is-i1 .ks-surus-isaret[data-hal="i1"], .ks-tuval .ks-seri-surus.is-i2 .ks-surus-isaret[data-hal="i2"],
+.ks-tuval .ks-seri-surus.is-g1 .ks-surus-isaret[data-hal="g1"], .ks-tuval .ks-seri-surus.is-g2 .ks-surus-isaret[data-hal="g2"] { visibility: visible; }
+.ks-tuval .ks-seri-surus .ks-surus-yazilar { display: inline-grid; }
+.ks-tuval .ks-seri-surus .ks-surus-yazilar > span { grid-area: 1 / 1; visibility: hidden; }
+.ks-tuval .ks-seri-surus.is-birak .ks-surus-yazilar > [data-hal="birak"], .ks-tuval .ks-seri-surus.is-olu .ks-surus-yazilar > [data-hal="olu"],
+.ks-tuval .ks-seri-surus.is-i1 .ks-surus-yazilar > [data-hal="i1"], .ks-tuval .ks-seri-surus.is-i2 .ks-surus-yazilar > [data-hal="i2"],
+.ks-tuval .ks-seri-surus.is-g1 .ks-surus-yazilar > [data-hal="g1"], .ks-tuval .ks-seri-surus.is-g2 .ks-surus-yazilar > [data-hal="g2"] { visibility: visible; }
+
+/* seriPivot (8.2 Adım 5; izle-sahneleri.js; talimat task-7-talimat-8-2.md §5): kumanda kolunun karesi + itiş yazısı. AracUstten (R-4 4g)
+   gelince üstten araç bu kutuya girer. Hâller visibility ile, geçişsiz. */
+.ks-tuval .ks-seri-pivot .ks-kartpanel-resim { height: auto; background: none; overflow: visible; border-radius: 0; }
+.ks-tuval .ks-seri-pivot .ks-pivot-kol { height: 114px; overflow: hidden; border-radius: 12px;
+  background: radial-gradient(circle at 50% 50%, #fff, #E9E2D7 78%); }
+.ks-tuval .ks-seri-pivot .ks-pivot-kol img { display: block; height: 100%; margin: 0 auto; }
+.ks-tuval .ks-seri-pivot .ks-pivot-yazilar { display: inline-grid; }
+.ks-tuval .ks-seri-pivot .ks-pivot-yazilar > span { grid-area: 1 / 1; visibility: hidden; }
+.ks-tuval .ks-seri-pivot.is-birak .ks-pivot-yazilar > [data-hal="birak"], .ks-tuval .ks-seri-pivot.is-saga .ks-pivot-yazilar > [data-hal="saga"],
+.ks-tuval .ks-seri-pivot.is-sola .ks-pivot-yazilar > [data-hal="sola"], .ks-tuval .ks-seri-pivot.is-ileri .ks-pivot-yazilar > [data-hal="ileri"] { visibility: visible; }
+
+/* seriRota (9.1 Adım 5; izle-sahneleri.js; talimat task-8-talimat-9-1.md §13.5): havadaki iki tekerin yön okları + for sayacı.
+   Kutu ve zemin .ks-seri-pivot'tan; AracUstten (R-4 4g) gelince üstten araç bu kutuya girer. Hâller visibility ile, geçişsiz. */
+.ks-tuval .ks-seri-arac .ks-kartpanel-resim { height: auto; background: none; overflow: visible; border-radius: 0; display: grid; gap: 8px; }
+.ks-tuval .ks-seri-arac .ks-teker-kutu { height: 114px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 64px;
+  background: radial-gradient(circle at 50% 50%, #fff, #E9E2D7 78%); }
+.ks-tuval .ks-seri-arac .ks-teker { position: relative; width: 34px; height: 78px; border-radius: 10px; background: #3B4049; }
+.ks-tuval .ks-seri-arac .ks-teker-ok { position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin-left: -11px; visibility: hidden;
+  border-left: 11px solid transparent; border-right: 11px solid transparent; }
+.ks-tuval .ks-seri-arac .ks-teker-ok[data-yon="ileri"] { margin-top: -10px; border-bottom: 20px solid #F2B53A; }
+.ks-tuval .ks-seri-arac .ks-teker-ok[data-yon="geri"] { margin-top: -10px; border-top: 20px solid #F2B53A; }
+.ks-tuval .ks-seri-arac.is-duz .ks-teker-ok[data-yon="ileri"], .ks-tuval .ks-seri-arac.is-don [data-teker="1"] .ks-teker-ok[data-yon="ileri"],
+.ks-tuval .ks-seri-arac.is-don [data-teker="2"] .ks-teker-ok[data-yon="geri"] { visibility: visible; }
+.ks-tuval .ks-seri-arac .ks-sayac-kutu { display: grid; }
+.ks-tuval .ks-seri-arac .ks-sayac { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 6px; visibility: hidden;
+  font-family: 'Fira Code', monospace; font-size: 13px; font-weight: 700; color: #4A5560; }
+.ks-tuval .ks-seri-arac .ks-sayac.is-acik { visibility: visible; }
+.ks-tuval .ks-seri-arac .ks-sayac b { min-width: 24px; padding: 2px 4px; border-radius: 6px; border: 1px solid #B9B0A2; text-align: center; }
+.ks-tuval .ks-seri-arac .ks-sayac b.is-on { background: #F2B53A; border-color: #F2B53A; color: #16181C; }
+.ks-tuval .ks-seri-arac .ks-rota-yazilar { display: inline-grid; }
+.ks-tuval .ks-seri-arac .ks-rota-yazilar > span { grid-area: 1 / 1; visibility: hidden; }
+.ks-tuval .ks-seri-arac.is-dur .ks-rota-yazilar > [data-hal="dur"], .ks-tuval .ks-seri-arac.is-duz .ks-rota-yazilar > [data-hal="duz"],
+.ks-tuval .ks-seri-arac.is-don .ks-rota-yazilar > [data-hal="don"] { visibility: visible; }
+
+/* rotaKalibre (9.1 Adım 7; §13.6): zemin paneli (Blender dokusu), üst üste üç yol, boşluk ve 120° işaretleri, kalibrasyon şeridi. */
+.ks-tuval .ks-zemin-panel .ks-kartpanel-resim { background: url(../img/arac/zemin.webp) center / cover; }
+/* Alttaki altyazı zemin panelini yukarı iter (kurulum-sahne.js paneliIt: iki satırlık altyazı şeridi örtüyordu): kayma geçişli.
+   Yalnız bu panelde: ortak .ks-kartpanel kuralı Arda onaylı 1.1/2.x sahnelerinin CSS sha256'sına girer (test-ide-birligi [ortak]). */
+.ks-tuval .ks-zemin-panel { transition: opacity .3s ease, transform .45s cubic-bezier(.2,.9,.3,1.15), translate .35s cubic-bezier(.2,.9,.3,1), visibility 0s linear .45s; }
+.ks-tuval .ks-zemin, .ks-tuval .ks-aci-hedef, .ks-tuval .ks-aci-hedef svg, .ks-tuval .ks-rota-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ks-tuval .ks-zemin, .ks-tuval .ks-aci-hedef { visibility: hidden; }
+.ks-tuval .ks-zemin.is-acik, .ks-tuval .ks-aci-hedef.on { visibility: visible; }
+.ks-tuval .ks-zemin.is-soluk { opacity: .28; }
+.ks-tuval .ks-zemin.is-soluk .ks-rota-nokta { visibility: hidden; }
+.ks-tuval .ks-rota-iz { fill: none; stroke: #D7263D; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.ks-tuval .ks-rota-nokta { fill: #16181C; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
+.ks-tuval .ks-bosluk-isaret { position: absolute; border: 3px dashed #D7263D; border-radius: 12px; visibility: hidden; }
+.ks-tuval .ks-bosluk-isaret.on { visibility: visible; }
+.ks-tuval .ks-aci-duz { stroke: #4A5560; stroke-width: 3; stroke-dasharray: 7 7; fill: none; }
+.ks-tuval .ks-aci-yayi { stroke: #1F6FEB; stroke-width: 5; fill: none; stroke-linecap: round; }
+.ks-tuval .ks-aci-hedef b { position: absolute; translate: -50% -50%; font-size: 18px; font-weight: 800; color: #1F6FEB; }
+.ks-tuval .ks-serit { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+.ks-tuval .ks-serit span { padding: 3px 10px; border-radius: 999px; border: 1px solid #B9B0A2; color: #4A5560; }
+.ks-tuval .ks-serit span.is-on { background: #F2B53A; border-color: #F2B53A; color: #16181C; }
+.ks-tuval .ks-serit i { font-style: normal; border-radius: 6px; padding: 0 4px; }
+/* "Ayarla" anı: sayının görünüşsüz sarmalayıcısı; yeni değer yerine "sayı" (ayarSar). */
+.ks-tuval .ks-ayar > .ks-sayi-yer { display: none; }
+.ks-tuval .ks-ayar.is-ayarli > .ks-sayi-yer { display: inline; }
+.ks-tuval .ks-ayar.is-ayarli > :not(.ks-sayi-yer) { display: none; }

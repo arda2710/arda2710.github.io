@@ -19,7 +19,8 @@
    (kurulum başında görünen katmanlar), adimlar [{ ad, part, chip, ring, dugme, usb, yakin, gizle, hint, checkpoint }]
    (kılavuzun montaj sırası). Görünürlük açık kurala bağlı: başlangıçta durumlar[baslangic]; seçili adım i'ye gelince
    (i ≤ adım) part görünür, gizle hayalet olur; başka hiçbir katman görünmez (seçilmeyen adımın parçası "önceden yapılmış"
-   sayılmaz). İsteğe bağlı breadboardYuz araç 3B'sinindir; bu 2B sahne okumaz.
+   sayılmaz). İsteğe bağlı cipYerleri { çip: { katman: [x, y] } } (9.1; 0..1, çipin sol-orta noktası): metin dersten
+   (mount'un cipler'i); çip o an görünen ilk katmanının yerinde, hiçbiri görünmüyorsa gizli. İsteğe bağlı breadboardYuz araç 3B'sinindir; bu 2B sahne okumaz.
 
    Yüklenirken YALNIZ window.AracSahne tanımlanır; sayfada rehber.js'ten SONRA gelir (tests/test-ders-butunluk.mjs).
    Sözleşme: tests/test-sahne-sozlesme.mjs (WD ile aynı arayüz, kimlikler ve rehber davranışı; sentetik sahneyle).
@@ -32,7 +33,7 @@
   function duzMetin(html) { var d = document.createElement('div'); d.innerHTML = html; return d.textContent; }
 
   /* mount({ container, sahne, sahneAdi, baslangic, kurulacak, guide, partInfo, emptyTitle, emptyHint, emptyNote, doneText,
-             doneCheck, gucYok, devreTamam, durum, onBeyan, onStepChange })
+             doneCheck, gucYok, devreTamam, durum, onBeyan, onStepChange, cipler })
      → { element, setStep, next, step, stepCount, isBuilt, setGuideVisible, setPlugged, setCodeUploaded, destroy } (WD'ninki) */
   function mount(o) {
     var container = o.container;
@@ -60,6 +61,13 @@
       bosNot: (o.emptyNote !== undefined) ? o.emptyNote : '',
       devreTamam: o.devreTamam || 'Bağlantılar tamam!', bitis: o.doneText || '', bitisKontrol: o.doneCheck || ''
     };
+    /* Çipler (9.1): yalnız sahnede yeri olanlar; yeri olmayan tek konsol hatası. */
+    var cipYerleri = S.cipYerleri || {};
+    var cipler = Object.keys(o.cipler || {}).filter(function (k) {
+      if (cipYerleri[k]) return true;
+      if (global.console) console.error('AracSahne: çip yeri yok (' + k + ')');
+      return false;
+    });
     function gucYokMetni() { return o.gucYok || (global.UsbLink ? global.UsbLink.noPowerMessage() : ''); }
 
     var root = document.createElement('div');
@@ -68,7 +76,7 @@
     root.innerHTML =
       '<div class="wd-stage-wrap as-stage-wrap">' +
         /* Sahne resmin oranını korur: kabın en ve boyuna sığan en büyük kutu (kap container-type: size; arac-sahne.css). */
-        '<div class="as-stage" id="as-stage" role="img" aria-label="Aracın kurulum sahnesi" style="aspect-ratio: ' + EN + ' / ' + BOY +
+        '<div class="as-stage" id="as-stage" role="img" aria-label="' + kacis(['Aracın kurulum sahnesi'].concat(cipler.map(function (k) { return o.cipler[k]; })).join('; ')) + '" style="aspect-ratio: ' + EN + ' / ' + BOY +
           '; width: min(100cqw, calc(100cqh * ' + EN + ' / ' + BOY + '))">' +
           '<img class="as-taban" src="' + kacis(S.taban) + '" alt="" draggable="false">' +
           Object.keys(katmanlar).map(function (p) {
@@ -78,6 +86,9 @@
           Object.keys(halkalar).map(function (h) {
             var r = halkalar[h];
             return '<span class="as-halka" id="wd-ring-' + kacis(h) + '" style="left:' + yuzde(r[0]) + '; top:' + yuzde(r[1]) + '; width:' + yuzde(r[2]) + '"></span>';
+          }).join('') +
+          cipler.map(function (k) {
+            return '<span class="as-cip" id="as-cip-' + kacis(k) + '" data-cip="' + kacis(k) + '">' + kacis(o.cipler[k]) + '</span>';
           }).join('') +
         '</div>' +
         /* Adımın yakın çekimi: aynı katmanların kırpımı; sahnenin içinde mutlak (.wd-adim3-panel'in konum dili), yer çalmaz. */
@@ -103,15 +114,29 @@
 
     function fx(ad) { if (global.FX && global.FX.sound) { try { global.FX.sound(ad); } catch (e) {} } }
 
-    /* Bilgisayar kablosu katmanı (sahnede 'usb' adlı katman varsa) kablonun hâlini gösterir. */
+    /* Bilgisayar kablosu katmanı (sahnede 'usb' adlı katman varsa) kablonun hâlini gösterir. Ders 8.1 talimatı (task-6-talimat-8-1.md
+       §4.4 a): 'usb' YALNIZ kurulum bir kez bitmişken ve kablo takılıyken görünür. Araçta kart masadan araca geçer, tek 'usb' katmanı
+       iki yerde olamaz: başlangıçta takılı kablo durumun kendi katmanıdır (8.1'de usb-masa; güç adımı gizler). Adım 3'e takılı
+       USB'yle girilince (UsbLink açılışta izinli portu bağlı sayar) kablo araç kutudaymış gibi çizilmez. 8.2/9.1'de fark yok
+       (kurulum başında USB çıkarılır). */
     function usbKatmani() {
       var u = root.querySelector('#wd-part-usb');
-      if (u) u.classList.toggle('is-ghost', !plugged);
+      if (u) u.classList.toggle('is-ghost', !(plugged && R.kuruldu()));
+    }
+
+    function cipleriYerlestir() {
+      cipler.forEach(function (k) {
+        var e = root.querySelector('#as-cip-' + k), yerler = cipYerleri[k];
+        var kat = Object.keys(yerler).filter(function (p) { var x = root.querySelector('#wd-part-' + p); return x && !x.classList.contains('is-ghost'); })[0];
+        e.hidden = !kat;
+        if (kat) { e.style.left = yuzde(yerler[kat][0]); e.style.top = yuzde(yerler[kat][1]); }
+      });
     }
 
     /* Robot kurulumu hep devam modunda ("Çıkardım"la başlar): güç uyarısı ancak kurulum bitmişken, rehber kartının kontrol
        satırında (WD tazeleCanli kalıbı); değilse kart o anki parçayı anlatır. */
     function tazeleCanli() {
+      usbKatmani();   // rehber "Koydum"la bitince kurulum bitmiş sayılır: usb katmanı o anki kabloya göre (§4.4 a)
       var done = current === ADIMLAR.length - 1;
       var uyar = done && !plugged && R.kuruldu();
       if (guide.length) {
@@ -204,6 +229,7 @@
         }
       });
       usbKatmani();
+      cipleriYerlestir();
       Object.keys(halkalar).forEach(function (h) {
         var e = root.querySelector('#wd-ring-' + h);
         if (e) e.classList.toggle('is-on', !!aktif && aktif.ring === h);
@@ -223,7 +249,7 @@
       btnNext.disabled = done;
       if (kullanici) fx(ileri ? 'step' : 'back');
       /* Rehber DIŞINDA son adıma varmak kurulumu bitmiş sayar; rehber açıkken son sözü çocuğun beyanı söyler (WD). */
-      if (done && !R.acik()) R.kurulduYap();
+      if (done && !R.acik()) { R.kurulduYap(); usbKatmani(); }
       if (onChange) onChange(current);
     }
 

@@ -41,6 +41,17 @@
    - seriMotor (7.1 Adım 5): robot kodunun satırları ("Sistem hazir.", sonra
      Ileri, Dur, Geri, Dur) kodun kendi temposuyla, yanda motor sürücü ve o anki
      MOTOR1 / MOTOR2 hızı (olcumSahnesi + satirAt; sayılar DersModel.seriAkis).
+   - seriSurus (8.1 Adım 5): kolu itince "Y ekseni: <y> | Hiz: %<h>" satırları ve
+     yanda kumanda kolu (AracUstten gelince üstten araç, tekerlek yön okları) + Y'nin
+     sayı doğrusu (olcumSahnesi + satirAt; sayılar dersin surusOrnekleri'nden ve
+     DersModel.kolSurus).
+   - seriPivot (8.2 Adım 5): "Y | X | Sol | Sag" satırları, yanda kumanda kolu (AracUstten
+     gelince üstten araç, tekerlek yön okları); kolun itiş yönüne göre hâl (olcumSahnesi +
+     satirAt; Sol/Sag DersModel.kolPivot'tan, X ve Y sayısı yazılmaz).
+   - seriRota (9.1 Adım 5): Sistem hazir. / Dortgen / Ucgen satırları kodun kendi zamanlarında, yanda
+     havadaki iki tekerleğin yön okları ve for sayacı (olcumSahnesi + akis/ek; DersModel.rotaAkis).
+   - rotaKalibre (9.1 Adım 7): zeminde ilk deneme (kapanmaz) → sureDon90'ı ayarla → ayarlı dörtgen →
+     üçgen (kurulum-sahne.js rota olayı; süreler DersModel.rotaAkis'ten, açılar ROTA_GORSEL örneği).
    ============================================================ */
 (function () {
   'use strict';
@@ -90,6 +101,9 @@
        satir()    akan satırın biçimi ({sayi} yer tutucusuyla)
        satirAt(t) İSTEĞE BAĞLI: yerel t anında akan satırın metni (k. satır AKIS_BAS + k / hz anının
                   satırı; satır o anki hâlin sayısını taşır). Yoksa her satır satir() (6.1).
+       akis()     İSTEĞE BAĞLI (9.1): [{ zaman, metin }] (AKIS_BAS'a göre sn); hz/satir yerine satırlar bu anlarda gelir
+       ek()       İSTEĞE BAĞLI (9.1): olayların SONUNA eklenen olaylar (yerel zaman)
+       sure       sayı ya da işlev (sahne kurulurken dersin modelinden)
        panel()    { id, sinif, baslik, resim, alt, haller, ilk }: kimlik <p>-<id>, hâl sınıfı is-<hâl>;
                   resim HTML (çok katmanlı olabilir: kol + LED katmanları)
        olaylar()  { kareler: [[t, hâl], …], altyazilar: [{t, alt, bitis}, …] } (yerel zaman)
@@ -97,8 +111,9 @@
   function olcumSahnesi(o) {
     var p = o.p;
     function id(ad) { return p + '-' + ad; }
+    function sure() { return typeof o.sure === 'function' ? o.sure() : o.sure; }
     return {
-      sure: BOLUM_SURE + o.sure,
+      get sure() { return BOLUM_SURE + sure(); },
       imlecBas: [700, 420],
       aria: o.aria,
       html: function () {
@@ -119,10 +134,12 @@
       },
       // kurulum-sahne.js kur(): önce html(), sonra olaylar okunur.
       get olaylar() {
-        var A = KS.araclar, pn = o.panel(), ol = o.olaylar(), satir = o.satir(), liste = [], hal = [];
-        for (var i = 0, n = Math.round((o.sure - AKIS_BAS) * o.hz); i < n; i++) {
+        var A = KS.araclar, pn = o.panel(), ol = o.olaylar(), akis = o.akis ? o.akis() : null, satir = akis ? '' : o.satir(), liste = [], hal = [];
+        for (var i = 0, n = akis ? 0 : Math.round((sure() - AKIS_BAS) * o.hz); i < n; i++) {
           liste.push(o.satirAt ? o.satirAt(AKIS_BAS + i / o.hz) : satir);
         }
+        var akan = { t: AKIS_BAS, satirlar: '#' + id('satirlar'), liste: liste, bitis: sure() };
+        if (akis) { akan.liste = akis.map(function (a) { return a.metin; }); akan.zaman = akis.map(function (a) { return a.zaman; }); }
         ol.kareler.forEach(function (k) {
           pn.haller.forEach(function (h) { hal.push({ t: k[0], sinif: '#' + id(pn.id), ad: 'is-' + h, var: h === k[1] }); });
         });
@@ -134,8 +151,8 @@
             { t: 5.2, ac: '#' + id(pn.id) },
             // panel açılırken satırlara ve koddaki Serial.begin(115200)'e (2.2'nin kadrajı)
             { t: 5.2, kam: [430, 590], z: 1.6, d: 1.0 },
-            { t: AKIS_BAS, satirlar: '#' + id('satirlar'), liste: liste, bitis: o.sure }
-          ], hal, altyazilar))
+            akan
+          ], hal, altyazilar, o.ek ? o.ek() : []))
         );
       }
     };
@@ -409,6 +426,437 @@
       };
     }
   }));
+
+  /* ------------------------------------------------------------
+     Ders 8.1 (dk0090) Adım 5: kolu itince "Y ekseni: <y> | Hiz: %<h>" satırları (biçim dersin seriDogru[0]'ı) ve yanda tek
+     panel (talimat task-6-talimat-8-1.md §6, §R6/1). Sayılar uydurulmaz: örnek Y'ler dersin surusOrnekleri'nden (birak, olu,
+     ileri [2], geri [2]; kolun GERÇEK aralığından, veri testi 250..765), hız DersModel.kolSurus(y, sabitler(ctlLines),
+     kolAraligi(ctlLines)) (kodun hesabı; map uçları kodun kendisinden). DersModel, örnekler ya da sabitler yoksa satırlar yer
+     tutucuyla akar ({sayi} → "sayı"), işaret ve hız yazısı çizilmez.
+     Panel: üstte (AracUstten gelene kadar: R-4 4g, K) kumanda kolunun karesi; altta Y'nin sayı doğrusu (Koda Tıkla'nın bolge
+     karesinin markup'ı): bant geriEsik..ileriEsik (sayılar koddan), işaretin yeri --konum = y / DersModel.KOL_OLCEK (kolun okuma
+     ölçeği; uçlarda sayı yok). Hâl sınıfları #s11-surus'ta: is-birak, is-olu, is-i1, is-i2, is-g1, is-g2 (bekçili).
+     Satır hızı: sahnede saniyede 10; gerçekte çok daha hızlı (oran söylenmez: ölçülmedi). Fiziksel iddia yok: AO, BO, MOTOR1 =,
+     sol/sağ motor yazılmaz; hız tavanına ulaşıldığı ima edilmez.
+     ------------------------------------------------------------ */
+  var SURUS_SURE = 25;
+  var SURUS_KARELER = [[5.2, 'birak'], [8.8, 'olu'], [11.0, 'i1'], [13.0, 'i2'], [15.0, 'birak'], [16.5, 'g1'], [18.5, 'g2'], [20.5, 'birak']];
+  function dersVeriTam() {
+    try {
+      var D = window.Dersler;
+      return (D && D.veri && D.veri(D.sayfadaki())) || null;
+    } catch (e) { return null; }
+  }
+  /* { s: sabitler, olcek, haller: { birak: {y, hiz, yon}, olu, i1, i2, g1, g2 } } ya da null. */
+  function surusOrnekleri() {
+    var v = dersVeriTam(), d = v && v.ders, M = window.DersModel, o = d && d.surusOrnekleri;
+    if (!o || !M || typeof M.kolSurus !== 'function' || typeof M.kolAraligi !== 'function' || typeof M.KOL_OLCEK !== 'number') return null;
+    if (!Array.isArray(o.ileri) || o.ileri.length < 2 || !Array.isArray(o.geri) || o.geri.length < 2) return null;
+    var s = M.sabitler(v.ctlLines || []), a = M.kolAraligi(v.ctlLines || []);
+    var ylar = { birak: o.birak, olu: o.olu, i1: o.ileri[0], i2: o.ileri[1], g1: o.geri[0], g2: o.geri[1] }, haller = {};
+    for (var h in ylar) {
+      var y = ylar[h], r = typeof y === 'number' && isFinite(y) ? M.kolSurus(y, s, a) : null;
+      if (!r) return null;
+      haller[h] = { y: y, hiz: r.hiz, yon: r.yon };
+    }
+    return { s: s, olcek: M.KOL_OLCEK, haller: haller };
+  }
+  function surusHali(t) {
+    var hal = 'birak';
+    SURUS_KARELER.forEach(function (k) { if (k[0] <= t + 1e-6) hal = k[1]; });
+    return hal;
+  }
+  function surusBicim() {
+    var d = dersVerisi();
+    return (d && d.seriDogru && d.seriDogru[0]) || 'Y ekseni: {sayi} | Hiz: %{sayi}';
+  }
+  /* Sayının belirtme (540'ı) ve ilgi (480'in) eki: okunuşunun son sözcüğünden (lesson-engine ekDan'ın kalıbı). */
+  var EK = {
+    i: { bir: ['ı', 'i', 'yi', 'ü', 'ü', 'i', 'yı', 'yi', 'i', 'u'], on: ['', 'u', 'yi', 'u', 'ı', 'yi', 'ı', 'i', 'i', 'ı'], yuz: 'ü', bin: 'i' },
+    in: { bir: ['ın', 'in', 'nin', 'ün', 'ün', 'in', 'nın', 'nin', 'in', 'un'], on: ['', 'un', 'nin', 'un', 'ın', 'nin', 'ın', 'in', 'in', 'ın'], yuz: 'ün', bin: 'in' }
+  };
+  function sayiEk(n, tur) {
+    var t = EK[tur];
+    if (typeof n !== 'number') return '';
+    n = Math.abs(Math.trunc(n));
+    var ek = !n ? t.bir[0] : n % 10 ? t.bir[n % 10] : n % 100 ? t.on[(n % 100) / 10] : n % 1000 ? t.yuz : t.bin;
+    return '’' + ek;
+  }
+  var SURUS_YAZI = { birak: 'bırakılmış', olu: 'azıcık itildi', i1: 'ileri itildi', i2: 'ileri itildi', g1: 'geri itildi', g2: 'geri itildi' };
+  kaydet('seriSurus', olcumSahnesi({
+    p: 's11',
+    bolum: ['Kolla tekerlekleri yönet', 'Seri Monitör'],
+    aria: 'Arduino IDE\'de Seri Port Ekranı\'nı açıp kumanda kolunu itince Y sayısının ve hızın değiştiğini, tekerleklerin döndüğünü gösteren animasyon',
+    hz: 10,
+    sure: SURUS_SURE,
+    satir: surusBicim,
+    // Satır, çıktığı anki hâlin sayılarını taşır: ilk {sayi} Y, ikincisi hız.
+    satirAt: function (t) {
+      var orn = surusOrnekleri(), bicim = surusBicim();
+      if (!orn) return bicim;
+      var v = orn.haller[surusHali(t)], sayi = [v.y, v.hiz], i = 0;
+      return bicim.replace(/\{sayi\}/g, function (m) { return i < sayi.length ? String(sayi[i++]) : m; });
+    },
+    panel: function () {
+      var orn = surusOrnekleri(), haller = Object.keys(SURUS_YAZI);
+      var s = orn ? orn.s : {}, alt = s.geriEsik, ust = s.ileriEsik;
+      var bant = orn && typeof alt === 'number' && typeof ust === 'number';
+      var oran = function (y) { return +(y / orn.olcek).toFixed(4); };
+      var dogru = '<div class="ks-bolge ks-surus-bolge"><span class="ks-dogru ks-bolge-dogru ks-surus-dogru"' +
+          (bant ? ' style="--alt: ' + oran(alt) + '; --ust: ' + oran(ust) + '"' : '') + '>' +
+          '<i class="ks-bolge-bant"></i>' +
+          (bant ? '<b class="ks-esik-isaret is-alt">' + alt + '</b><small class="ks-esik-ad is-alt">geriEsik</small>' +
+                  '<b class="ks-esik-isaret is-ust">' + ust + '</b><small class="ks-esik-ad is-ust">ileriEsik</small>' : '') +
+          (orn ? haller.map(function (h) {
+            return '<b class="ks-surus-isaret" data-hal="' + h + '" data-y="' + orn.haller[h].y + '" style="--konum: ' + oran(orn.haller[h].y) + '"></b>';
+          }).join('') : '') +
+          '<small class="ks-bolge-yon is-geri">geri</small><small class="ks-bolge-yon is-ileri">ileri</small></span>' +
+          '<span class="ks-surus-olu">ölü bölge</span></div>';
+      return {
+        id: 'surus', sinif: 'ks-seri-surus', baslik: 'Kumanda kolu · Y sayısı', ilk: 'birak', haller: haller,
+        resim:
+          '<div class="ks-surus-kol"><img src="assets/img/kart/kumanda-kol-orta.webp" alt=""></div>' +
+          '<div class="ks-surus-alt">' + dogru + '</div>',
+        alt: '<span class="ks-surus-yazilar">' + haller.map(function (h) {
+          return '<span data-hal="' + h + '">' + SURUS_YAZI[h] + (orn ? ' · %' + orn.haller[h].hiz : '') + '</span>';
+        }).join('') + '</span>'
+      };
+    },
+    olaylar: function () {
+      var orn = surusOrnekleri(), s = orn ? orn.s : {};
+      var ileri = typeof s.ileriEsik === 'number' ? s.ileriEsik : 'ileriEsik', geri = typeof s.geriEsik === 'number' ? s.geriEsik : 'geriEsik';
+      var ekIleri = typeof ileri === 'number' ? sayiEk(ileri, 'i') : '’i', ekGeri = typeof geri === 'number' ? sayiEk(geri, 'in') : '’in';
+      return {
+        kareler: SURUS_KARELER,
+        altyazilar: [
+          { t: AKIS_BAS, alt: 'Kol bırakılmış: Y ölü bölgede, hız %0. Tekerlekler durur.', bitis: 8.6 },
+          { t: 8.8, alt: 'Kolu azıcık ittik: Y ' + ileri + ekIleri + ' geçmedi, hız hâlâ %0. Burası ölü bölge.', bitis: 10.8 },
+          { t: 11.0, alt: 'Y ' + ileri + ekIleri + ' geçince hız artar: iki tekerlek aracı öne itecek yönde döner.', bitis: 14.8 },
+          { t: 15.0, alt: 'Bıraktık: hız yine %0.', bitis: 16.3 },
+          { t: 16.5, alt: 'Öbür yöne it: Y ' + geri + ekGeri + ' altına inince tekerlekler ters döner.', bitis: 20.3 },
+          { t: 20.7, alt: 'Senin ekranında satırlar çok daha hızlı akar; sayılar da biraz farklı olabilir.', bitis: 23.0 },
+          { t: 23.0, alt: 'Tekerlekler havadayken kolu yavaşça it: tekerleklere ve Hiz sayısına bak. Kartında dene.', bitis: SURUS_SURE }
+        ]
+      };
+    }
+  }));
+
+  /* ------------------------------------------------------------
+     Ders 8.2 (dk0100) Adım 5: "Y: … | X: … | Sol: … | Sag: …" satırları ve yanda tek panel (talimat task-7-talimat-8-2.md §5).
+     X ve Y sayısı YAZILMAZ: kolun X yönü doğrulanmadı (eksen.md), yazılsa "sağa itince X büyür" iddiası olur; satırda yer tutucu
+     ("sayı") kalır. Sol ve Sag eşlemeden bağımsız: DersModel.kolPivot (kodun hesabı) bırakılmış kolda 0 / 0, yana itilmiş kolda
+     donusHizi / donusHizi; ileri itişte yalnız "aynı sayı" söylenir (Y bilinmez). Sabit ya da DersModel yoksa yer tutucu akar.
+     Panel: AracUstten gelene kadar (R-4 4g) kumanda kolunun karesi ve kolun itiş yazısı; tekerleklerin doğru dönüşü altyazıda.
+     Hâl sınıfları #s12-pivot'ta: is-birak, is-saga, is-sola, is-ileri.
+     ------------------------------------------------------------ */
+  var PIVOT_SURE = 22;
+  var PIVOT_KARELER = [[5.2, 'birak'], [8.8, 'saga'], [12.8, 'birak'], [13.6, 'sola'], [16.6, 'birak'], [17.2, 'ileri'], [19.8, 'birak']];
+  var PIVOT_YAZI = { birak: 'kol bırakılmış', saga: 'kol sağa itildi', sola: 'kol sola itildi', ileri: 'kol ileri itildi' };
+  function pivotBicim() {
+    var d = dersVerisi();
+    return (d && d.seriDogru && d.seriDogru[0]) || 'Y: {sayi} | X: {sayi} | Sol: {sayi} | Sag: {sayi}';
+  }
+  /* { birak: hız, yan: hız } ya da null (DersModel, sabitler ya da kolAraligi okunamazsa). */
+  function pivotHizlari() {
+    var v = dersVeriTam(), M = window.DersModel;
+    if (!v || !M || typeof M.kolPivot !== 'function') return null;
+    var s = M.sabitler(v.ctlLines || []);
+    if (['ileriEsik', 'geriEsik', 'sagaEsik', 'solaEsik', 'maxHiz', 'donusHizi'].some(function (k) { return typeof s[k] !== 'number'; })) return null;
+    var orta = Math.round((s.geriEsik + s.ileriEsik) / 2), b = M.kolPivot(orta, orta, s), d = M.kolPivot(orta, s.sagaEsik + 1, s);
+    return b && d ? { birak: b.sol.hiz, yan: d.sol.hiz } : null;
+  }
+  function pivotHali(t) {
+    var hal = 'birak';
+    PIVOT_KARELER.forEach(function (k) { if (k[0] <= t + 1e-6) hal = k[1]; });
+    return hal;
+  }
+  kaydet('seriPivot', olcumSahnesi({
+    p: 's12',
+    bolum: ['Tekerleklere bak', 'Seri Monitör'],
+    aria: 'Arduino IDE\'de Seri Port Ekranı\'nı açıp kolu sağa, sola ve ileri itince tekerleklerin nasıl dönmesi gerektiğini gösteren animasyon',
+    hz: 10,
+    sure: PIVOT_SURE,
+    satir: pivotBicim,
+    satirAt: function (t) {
+      var h = pivotHizlari(), hal = pivotHali(t), i = 0;
+      var sayi = !h || hal === 'ileri' ? [] : [null, null, hal === 'birak' ? h.birak : h.yan, hal === 'birak' ? h.birak : h.yan];
+      return pivotBicim().replace(/\{sayi\}/g, function (m) { var x = sayi[i++]; return typeof x === 'number' ? String(x) : m; });
+    },
+    panel: function () {
+      return {
+        id: 'pivot', sinif: 'ks-seri-pivot', baslik: 'Kumanda kolu', ilk: 'birak', haller: Object.keys(PIVOT_YAZI),
+        resim: '<div class="ks-pivot-kol"><img src="assets/img/kart/kumanda-kol-orta.webp" alt=""></div>',
+        alt: '<span class="ks-pivot-yazilar">' + Object.keys(PIVOT_YAZI).map(function (h) {
+          return '<span data-hal="' + h + '">' + PIVOT_YAZI[h] + '</span>';
+        }).join('') + '</span>'
+      };
+    },
+    olaylar: function () {
+      var h = pivotHizlari(), yan = h ? 'Sol ' + h.yan + ', Sag ' + h.yan : 'Sol ile Sag aynı sayı';
+      return {
+        kareler: PIVOT_KARELER,
+        altyazilar: [
+          { t: AKIS_BAS, alt: 'Araç kutuda, tekerlekler havada. Kol bırakılmış: ' + (h ? 'Sol ' + h.birak + ', Sag ' + h.birak + ', ' : '') + 'tekerlekler duruyor.', bitis: 8.6 },
+          { t: 8.8, alt: 'Kolu sağa ittik: soldaki teker ileri, sağdaki geri dönmeli. ' + yan + ': aynı hız, zıt yön.', bitis: 12.6 },
+          { t: 13.6, alt: 'Sola itince tersi: soldaki geri, sağdaki ileri. Araç olduğu yerde öbür yöne döner.', bitis: 16.4 },
+          { t: 17.2, alt: 'İleri itince ikisi de ileri; Sol ile Sag aynı sayı.', bitis: 19.6 },
+          { t: 19.8, alt: 'Senin ekranında satırlar çok daha hızlı akar. Kendi aracında dene: tekerlekler böyle mi dönüyor?', bitis: PIVOT_SURE }
+        ]
+      };
+    }
+  }));
+
+  /* ------------------------------------------------------------
+     Ders 9.1 (dk0110) Adım 5: kodun satırları kendi zamanlarında ve havadaki tekerlekler (talimat task-8-talimat-9-1.md §13.5,
+     §R9.5 A). Zaman, sıra, tekrar ve süreler DersModel.rotaAkis'ten (kodun kendisi); model okunamazsa yalnız dersin satırları akar,
+     panel durur, altyazıda sayı yok. Panel: iki teker oku (aynı yöne / zıt yöne / duruyor; hangi teker hangi yöne İDDİA EDİLMEZ) ve
+     for sayacı. AracUstten (R-4 4g) gelince üstten araç bu kutuya girer. Hâl sınıfları #s13-arac'ta: is-dur, is-duz, is-don.
+     ------------------------------------------------------------ */
+  var ROTA_AKIS = 0.3;   // ilk seri satırı panel açıldıktan sonra
+  function rotaModel() {
+    var v = dersVeriTam(), M = window.DersModel;
+    var r = v && M && typeof M.rotaAkis === 'function' ? M.rotaAkis(v.ctlLines || []) : null;
+    if (r && r.bolumler.some(function (b) { return b.tur === 'karisik'; })) {
+      console.error('İzle sahnesi: rota kodunda karışık motor komutu var, rota çizilmedi.');
+      return null;
+    }
+    return r;
+  }
+  function rotaT(ms) { return AKIS_BAS + ROTA_AKIS + ms / 1000; }
+  function rotaSn(ms) { return (ms / 1000).toLocaleString('tr-TR') + ' saniye'; }
+  var ROTA_YAZI = { dur: 'duruyor', duz: 'iki teker aynı yöne', don: 'biri ileri, biri geri' };
+  kaydet('seriRota', olcumSahnesi({
+    p: 's13',
+    bolum: ['Havada dene', 'Seri Monitör'],
+    aria: 'Arduino IDE\'de Seri Port Ekranı\'nda Dortgen ve Ucgen yazılarını, havadaki tekerleklerin sırasını gösteren animasyon',
+    sure: function () { var r = rotaModel(); return r ? rotaT(r.periyot) + 1.5 : 16; },
+    akis: function () {
+      var r = rotaModel(), d = dersVerisi();
+      if (!r) return ((d && d.seriDogru) || []).map(function (m, i) { return { zaman: i ? ROTA_AKIS + (i - 1) * 4 : 0, metin: m }; });
+      var ilk = r.seri[0];
+      return r.kurulum.map(function (m) { return { zaman: 0, metin: m }; })
+        .concat(r.seri.map(function (s) { return { zaman: ROTA_AKIS + s.t / 1000, metin: s.metin }; }))
+        .concat(ilk ? [{ zaman: ROTA_AKIS + (ilk.t + r.periyot) / 1000, metin: ilk.metin }] : []);   // döngü başa döner
+    },
+    panel: function () {
+      var r = rotaModel();
+      var ok = function (teker) {
+        return '<span class="ks-teker" data-teker="' + teker + '"><i class="ks-teker-ok" data-yon="ileri"></i><i class="ks-teker-ok" data-yon="geri"></i></span>';
+      };
+      return {
+        id: 'arac', sinif: 'ks-seri-arac', baslik: 'Tekerlekler (havada)', haller: Object.keys(ROTA_YAZI), ilk: 'dur',
+        resim: '<div class="ks-teker-kutu">' + ok('1') + ok('2') + '</div>' +
+          (r ? '<div class="ks-sayac-kutu">' + r.donguler.map(function (g, i) {
+            var h = '';
+            for (var n = 0; n < g.adet; n++) h += '<b id="s13-d' + i + '-' + n + '">' + n + '</b>';
+            return '<div class="ks-sayac" id="s13-dongu' + i + '"><span>' + g.sayac + '</span>' + h + '</div>';
+          }).join('') + '</div>' : ''),
+        alt: '<span class="ks-rota-yazilar">' + Object.keys(ROTA_YAZI).map(function (h) {
+          return '<span data-hal="' + h + '">' + ROTA_YAZI[h] + '</span>';
+        }).join('') + '</span>'
+      };
+    },
+    ek: function () {
+      var r = rotaModel(), o = [];
+      if (!r) return o;
+      r.donguler.forEach(function (g, i) {
+        o.push({ t: rotaT(g.t), sinif: '#s13-dongu' + i, ad: 'is-acik', var: true });
+        o.push({ t: rotaT(g.bitis), sinif: '#s13-dongu' + i, ad: 'is-acik', var: false });
+        r.bolumler.filter(function (b) { return b.dongu === i; }).forEach(function (b, j, l) {
+          if (j && l[j - 1].tekrar === b.tekrar) return;
+          o.push({ t: rotaT(b.t), sinif: '#s13-d' + i + '-' + b.tekrar, ad: 'is-on', var: true });
+        });
+      });
+      return o;
+    },
+    olaylar: function () {
+      var r = rotaModel();
+      if (!r) {
+        return { kareler: [], altyazilar: [
+          { t: AKIS_BAS, alt: 'Seri Port Ekranı\'nda sırayla bu yazılar gelir. Kendi ekranında bir sonraki Dortgen\'i bekle.', bitis: 12 },
+          { t: 12.2, alt: 'Kendi aracında dene.', bitis: 16 } ] };
+      }
+      var B = function (dongu, tekrar, tur) {
+        return r.bolumler.filter(function (b) { return b.dongu === dongu && b.tekrar === tekrar && b.tur === tur; })[0];
+      };
+      var duz = B(0, 1, 'duz'), don = B(0, 1, 'don'), uc = B(0, 2, 'duz'), don3 = B(1, 0, 'don');
+      var ara = r.bolumler.filter(function (b) { return b.dongu === null; }), ucgen = r.seri[1], kareler = [[5.2, 'dur']];
+      r.bolumler.forEach(function (b) { kareler.push([rotaT(b.t), b.tur]); });
+      kareler.push([rotaT(r.periyot), r.bolumler[0].tur]);   // döngü başa döner
+      var sayac = [];
+      for (var n = 0; n < r.donguler[0].adet; n++) sayac.push(n);
+      return {
+        kareler: kareler,
+        altyazilar: [
+          { t: AKIS_BAS, alt: 'Seri Port Ekranı\'nda ' + r.seri[0].metin + ' yazdı. Senin ekranında da bir sonraki ' + r.seri[0].metin + '\'i bekle: sıra oradan başlar.', bitis: rotaT(duz.t) - 0.1 },
+          { t: rotaT(duz.t), alt: rotaSn(duz.ms) + ': iki teker aynı yöne döner. Yerde olsaydı araç düz giderdi.', bitis: rotaT(don.t) - 0.4 },
+          { t: rotaT(don.t) - 0.3, alt: 'Kısa bir duruş, sonra ' + rotaSn(don.ms) + ': biri ileri, biri geri. Yerde olsaydı araç olduğu yerde dönerdi.', bitis: rotaT(uc.t) + uc.ms / 1000 },
+          { t: rotaT(uc.t) + uc.ms / 1000 + 0.1, alt: 'Bu ' + r.donguler[0].adet + ' kez olur: sayaç ' + r.donguler[0].sayac + ' = ' + sayac.join(', ') + '. Panelin altında say.', bitis: rotaT(ara[0].t) - 0.1 },
+          { t: rotaT(ara[0].t), alt: 'Dörtgen bitti: ' + rotaSn(ara[0].ms) + ' bekler.', bitis: rotaT(ucgen.t) - 0.1 },
+          { t: rotaT(ucgen.t), alt: ucgen.metin + ' yazdı: aynı sıra ' + r.donguler[1].adet + ' kez; dönüş biraz daha uzun: ' + rotaSn(don3.ms) + '.', bitis: rotaT(ara[1].t) - 0.1 },
+          { t: rotaT(ara[1].t), alt: rotaSn(ara[1].ms) + ' bekler, sonra yine ' + r.seri[0].metin + '.', bitis: rotaT(r.periyot) - 0.1 },
+          { t: rotaT(r.periyot), alt: 'Senin tekerleklerin de bu sırayla dönmeli. Sorunun cevabı bu.', bitis: rotaT(r.periyot) + 1.5 }
+        ]
+      };
+    }
+  }));
+
+  /* ------------------------------------------------------------
+     Ders 9.1 Adım 7 (ders.senYapSahne): zeminde kalibrasyon (talimat §13.6, §R9.5 B). IDE = Ders 1.1 kurulumunun bitiş hâli, editörde
+     dersin kodu; "Ayarla" anı 1.1'in olay diliyle (fare, tık, imleç satırı, durum çubuğu). Yeni değer UYDURULMAZ: sayının yerinde
+     "sayı". Araç yolu kurulum-sahne.js'in rota olayı; süreler koddan (DersModel.rotaAkis).
+     rotaKalibre'nin DÖNÜŞ AÇILARI ÖRNEKTİR: gerçek açı aracın kalibrasyonuna ve zeminine bağlı, bilinmiyor. Ekranda sayı olarak
+     YAZILMAZ; yalnız 90° ve 120° (dk'nin hedefleri) yazılır; altyazı "senin aracın farklı dönebilir" der. tests/test-arac.mjs bu
+     sayıların hiçbir görünür metinde geçmediğini sınar.
+     ------------------------------------------------------------ */
+  var ROTA_GORSEL = {
+    HIZ: 2,                                   // 2 kat hızlı (altyazı söyler); seriRota gerçek hızda
+    ALAN: 400,                                // zemin karesinin viewBox'ı
+    KENAR: 0.4,                               // kenar = zeminin bu oranı (z1'in kutusu zemine sığsın)
+    DONUS: { ilk: [70, 71, 69, 70],           // kalibre edilmemiş: az döner (dk:82 "az döndüyse büyüt" örneği)
+             ayarli: [91, 89, 92, 88],        // gözle 90°'ye yakın, tam değil
+             ucgen: [121, 119, 122] }         // oranla hesaplanan süreyle ≈ 120° (dk:88-91)
+  };
+  function ayarKonumu(kod) {
+    var M = window.DersModel, v = dersVeriTam(), d = M && v ? M.sabitler(v.ctlLines || []).sureDon90 : null;
+    var i = kod.findIndex(function (s) { return /^\s*const\b.*\bsureDon90\s*=/.test(s); });
+    if (typeof d !== 'number' || i < 0) { console.error('rotaKalibre: sureDon90 koddan okunamadı.'); return null; }
+    var bas = kod[i].indexOf(String(d), kod[i].indexOf('='));
+    return bas < 0 ? null : { satir: i + 1, deger: d, sutun: bas + String(d).length + 1 };
+  }
+  /* Editör HTML'inde sayının IDE span'ini görünüşsüz sarmalayıcıya alır (IDE çizmez; "sayı" yer tutucusu IDE birliği'nin dili). */
+  function ayarSar(html, yer, p) {
+    if (!yer) return html;
+    var t = document.createElement('template');
+    t.innerHTML = html;
+    var s = t.content.querySelectorAll('.ks-kodblok > .ks-satir')[yer.satir - 1], hedef = KS.araclar.renklendir(String(yer.deger));
+    var span = s && Array.prototype.filter.call(s.querySelectorAll('span'), function (x) { return x.outerHTML === hedef; })[0];
+    if (!span) { console.error('rotaKalibre: sureDon90 satırında sayı bulunamadı.'); return html; }
+    var sar = document.createElement('span');
+    sar.className = 'ks-ayar';
+    sar.id = p + '-ayar';
+    span.parentNode.insertBefore(sar, span);
+    sar.appendChild(span);
+    sar.insertAdjacentHTML('beforeend', '<span class="ks-sayi-yer">sayı</span>');
+    return t.innerHTML;
+  }
+  /* Üç koşunun yolları ve işaretlerin yerleri (hepsi aynı integralden); model okunamazsa null. */
+  function kalibreYollari() {
+    var r = rotaModel(), R = ROTA_GORSEL, A = KS.araclar;
+    if (!r || r.donguler.length < 2) return null;
+    var ilkDuz = r.bolumler.filter(function (b) { return b.tur === 'duz'; })[0], olcek = R.KENAR * R.ALAN / ilkDuz.ms;
+    var yap = function (dongu, acilar) {
+      var k = 0;
+      return r.bolumler.filter(function (b) { return b.dongu === dongu; }).map(function (b) {
+        if (b.tur === 'duz') return { ms: b.ms / R.HIZ, tur: 'duz', uzun: olcek * b.ms };
+        if (b.tur === 'don') return { ms: b.ms / R.HIZ, tur: 'don', aci: acilar[k++] };
+        return { ms: b.ms / R.HIZ, tur: 'dur' };
+      });
+    };
+    var y2 = yap(0, R.DONUS.ayarli), kutu = A.rotaYolu(y2, [0, 0, 0]).kutu;
+    var bas = [(R.ALAN - kutu.w) / 2 - kutu.x, (R.ALAN - kutu.h) / 2 - kutu.y, 0];
+    var y1 = yap(0, R.DONUS.ilk), h1 = A.rotaYolu(y1, bas), h2 = A.rotaYolu(y2, bas), son2 = h2.poz(h2.toplam);
+    var araB = r.bolumler.filter(function (b) { return b.dongu === null; })[0];
+    var y3 = [{ ms: araB.ms / R.HIZ, tur: 'dur' }].concat(yap(1, R.DONUS.ucgen)), bas3 = [son2.x, son2.y, son2.yon], h3 = A.rotaYolu(y3, bas3);
+    var ms = 0, ilkDon = 0;
+    y3.some(function (b) { if (b.tur === 'don') { ilkDon = ms; return true; } ms += b.ms; return false; });
+    return { bas: bas, y1: y1, y2: y2, y3: y3, bas3: bas3, h1: h1, h2: h2, h3: h3, ilkDon: ilkDon, kenar: olcek * ilkDuz.ms };
+  }
+  kaydet('rotaKalibre', {
+    get sure() { return BOLUM_SURE + kalibreZaman().son; },
+    imlecBas: [700, 420],
+    aria: 'Zeminde dörtgenin köşelerini sureDon90 ile ayarlamayı, sonra üçgeni gösteren animasyon',
+    html: function () {
+      var A = KS.araclar, kod = A.dersKodu(), y = kalibreYollari(), N = ROTA_GORSEL.ALAN;
+      var kap = function (ad) {
+        return '<div class="ks-zemin" id="s14-' + ad + '"><svg class="ks-rota-svg" viewBox="0 0 ' + N + ' ' + N + '"><path class="ks-rota-iz"/>' +
+          '<g class="ks-rota-arac-g"><path class="ks-rota-nokta" d="M0 -14L10 10L0 5L-10 10Z"/></g></svg></div>';
+      };
+      var isaret = '';
+      if (y) {
+        var s = y.h1.poz(y.h1.toplam), b = y.bas, yuzde = function (v) { return (v / N * 100).toFixed(2) + '%'; };
+        isaret = '<div class="ks-bosluk-isaret" id="s14-bosluk" style="left:' + yuzde(Math.min(s.x, b[0]) - 16) + ';top:' + yuzde(Math.min(s.y, b[1]) - 16) +
+          ';width:' + yuzde(Math.abs(s.x - b[0]) + 32) + ';height:' + yuzde(Math.abs(s.y - b[1]) + 32) + '"></div>';
+        var k = y.h3.poz(y.ilkDon), r0 = k.yon * Math.PI / 180, r1 = (k.yon + 120) * Math.PI / 180, R = 42;
+        var nk = function (r, u) { return (k.x + Math.sin(r) * u).toFixed(1) + ' ' + (k.y - Math.cos(r) * u).toFixed(1); };
+        var ro = (k.yon + 60) * Math.PI / 180;
+        isaret += '<div class="ks-aci-hedef" id="s14-aci"><svg viewBox="0 0 ' + N + ' ' + N + '"><path class="ks-aci-duz" d="M' + nk(r0, 0) + 'L' + nk(r0, 70) + '"/>' +
+          '<path class="ks-aci-yayi" d="M' + nk(r0, R) + 'A' + R + ' ' + R + ' 0 0 1 ' + nk(r1, R) + '"/></svg>' +
+          '<b style="left:' + yuzde(k.x + Math.sin(ro) * 74) + ';top:' + yuzde(k.y - Math.cos(ro) * 74) + '">120°</b></div>';
+      }
+      return A.ide(Object.assign({}, A.KURULUM_SONU, {
+        p: 's14', durum: A.sonKonum(kod),
+        kod: ayarSar(A.kodBlok(kod, { etkin: 'son' }), ayarKonumu(kod), 's14'),
+        cikti: A.ciktiYuklendi('s14'),
+        // Sunum katmanı (zemin ve yol; IDE değil): ekran katmanında, kameradan bağımsız.
+        ek: '<div class="ks-kartpanel ks-zemin-panel ks-ekran-sabit" id="s14-zemin"><div class="ks-kartpanel-bas">Araç yerde</div>' +
+          '<div class="ks-kartpanel-resim">' + kap('z1') + kap('z2') + kap('z3') + isaret + '</div>' +
+          '<div class="ks-kartpanel-alt ks-serit" id="s14-serit"><span id="s14-d1">Tahmin et</span><i>→</i><span id="s14-d2">Dene</span><i>→</i>' +
+          '<span id="s14-d3">Ayarla</span><i id="s14-basa">↺</i></div></div>'
+      }));
+    },
+    get olaylar() {
+      var A = KS.araclar, y = kalibreYollari(), kod = A.dersKodu(), yer = ayarKonumu(kod), z = kalibreZaman(), o = [];
+      var etkin = function (n) { return '#s14-editor .ks-kodblok > .ks-satir:nth-child(' + n + ')'; };
+      var dugum = function (t, k) { [1, 2, 3].forEach(function (n) { o.push({ t: t, sinif: '#s14-d' + n, ad: 'is-on', var: n === k }); }); };
+      var gor = function (t, ad, sinif, v) { o.push({ t: t, sinif: '#s14-' + ad, ad: sinif, var: v }); };
+      o.push({ t: 0, ac: '#s14-zemin' });
+      dugum(0, 1);
+      o.push({ t: 0, alt: 'Yerde, ' + ROTA_GORSEL.HIZ + ' kat hızlı.' + (yer ? ' Kodda sureDon90 = ' + yer.deger + ': bu bir tahmin.' : ''), bitis: z.z1 + 5 });
+      dugum(z.z1, 2);
+      gor(z.z1, 'z1', 'is-acik', true);
+      if (y) o.push({ t: z.z1, rota: '#s14-z1', yol: y.y1, bas: y.bas });
+      gor(z.bosluk, 'bosluk', 'on', true);
+      o.push({ t: z.bosluk, vurgu: '#s14-bosluk', bitis: z.ayar });
+      gor(z.ayar, 'bosluk', 'on', false);
+      o.push({ t: z.bosluk, alt: 'İlk deneme: köşeler 90° değil, şekil kapanmadı.', bitis: z.ayar });
+      dugum(z.ayar, 3);
+      o.push({ t: z.ayar, alt: 'Az döndü: sureDon90\'ı büyüt. Çok dönseydi küçültecektin.', bitis: z.dene });
+      if (yer) {
+        o.push({ t: z.ayar, kam: '#s14-ayar', z: 1.8, d: 0.9 });
+        o.push({ t: z.ayar + 0.3, sekil: 'yazi' });
+        o.push({ t: z.ayar + 0.9, imlec: '#s14-ayar', d: 0.6 });
+        o.push({ t: z.ayar + 0.9, tik: 'sol' });
+        o.push({ t: z.ayar + 0.9, sinif: etkin(kod.length), ad: 'ks-etkin', var: false });
+        o.push({ t: z.ayar + 0.9, sinif: etkin(yer.satir), ad: 'ks-etkin', var: true });
+        o.push({ t: z.ayar + 0.9, metin: '#s14-durum', deger: 'Satır ' + yer.satir + ', Sütun ' + yer.sutun });
+        gor(z.ayar + 1.0, 'ayar', 'is-ayarli', true);
+        o.push({ t: z.ayar + 1.0, vurgu: '#s14-ayar', bitis: z.ayar + 2.6 });
+        o.push({ t: z.dene, kam: null, d: 0.9 });
+        o.push({ t: z.dene, sekil: 'ok' });
+      }
+      dugum(z.dene, 2);
+      o.push({ t: z.dene, parla: '#s14-basa' });
+      o.push({ t: z.dene, alt: 'Kodu yükle, aracı yere koy, yine izle.', bitis: z.z2 });
+      gor(z.z2, 'z1', 'is-soluk', true);
+      gor(z.z2, 'z2', 'is-acik', true);
+      if (y) o.push({ t: z.z2, rota: '#s14-z2', yol: y.y2, bas: y.bas });
+      o.push({ t: z.z2son + 0.2, alt: 'Gözle 90°\'ye yakın: dörtgen neredeyse kapandı. Tam olmak zorunda değil.', bitis: z.z3 });
+      gor(z.z3, 'z1', 'is-acik', false);
+      gor(z.z3, 'z2', 'is-soluk', true);
+      gor(z.z3, 'z3', 'is-acik', true);
+      if (y) {
+        o.push({ t: z.z3, rota: '#s14-z3', yol: y.y3, bas: y.bas3 });
+        gor(z.z3 + y.ilkDon / 1000, 'aci', 'on', true);
+      }
+      o.push({ t: z.z3, alt: 'Üçgen: sureDon120 sureDon90\'dan oranla hesaplanır; araç her köşede 120° döner.', bitis: z.z3son + 0.1 });
+      o.push({ t: z.z3son + 0.15, alt: 'Senin aracın farklı dönebilir: sayıyı kendi aracında bul.', bitis: z.son });
+      return [{ t: 0, bolum: 'Köşeleri ayarla', no: 'Sen Yap', bitis: 2.6 }].concat(A.parca(BOLUM_SURE, o));
+    }
+  });
+  /* rotaKalibre'nin anları (yerel): koşuların süresi kodun süresi ÷ HIZ. */
+  function kalibreZaman() {
+    var y = kalibreYollari(), tD = y ? y.h2.toplam / 1000 : 5.2, tU = y ? y.h3.toplam / 1000 : 5.2, z = { z1: 0.3 };
+    z.bosluk = z.z1 + tD + 0.1;
+    z.ayar = z.z1 + tD + 2.5;
+    z.dene = z.ayar + 3;
+    z.z2 = z.dene + 2;
+    z.z2son = z.z2 + tD;
+    z.z3 = z.z2son + 2.8;
+    z.z3son = z.z3 + tU;
+    z.son = z.z3son + 2.85;
+    return z;
+  }
 
   /* ------------------------------------------------------------
      Kütüphane Yöneticisi (6.1 Adım 4; 7.1'in motor sürücü kütüphanesi de): kodun #include ettiği

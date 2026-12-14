@@ -8,6 +8,7 @@
    tests/test-ders-butunluk.mjs betik sırası). Yüklenirken YALNIZ kayıt yapılır: ders verisine, DOM'a, LessonEngine'e,
    AracSahne'ye kanca çağrılınca bakılır (izle-sahneleri.js kuralı; test enjeksiyonu da buna dayanır).
    Veri alanları (dersin `ders`'inde; hepsi isteğe bağlı):
+     aracCipleri                           sahne çipleri { ad: metin } (9.1; yerleri AracSahneleri[ad].cipYerleri)
      aracSahne, aracBaslangic, kurulacak   araç sahnesi (8.1+; AracSahne + window.AracSahneleri[ad]); yoksa WD (7.1'in
                                            masa sahnesi)
      guvenlik   [{ adim, id, baslik, metin, gorsel, gorselAlt, dugme, kapi }]: adımın başında beyan kartı (RK A-7: güç fişi
@@ -93,6 +94,7 @@ if (!DersSira.eklenti) DersSira.eklenti = function (ad, tanim) {
       }
       return window.AracSahne.mount(Object.assign({}, ortak, {
         sahne: (window.AracSahneleri || {})[ad], sahneAdi: ad, baslangic: api.ders.aracBaslangic, kurulacak: api.ders.kurulacak,
+        cipler: api.ders.aracCipleri,
         durum: '✓ ' + duz(api.metin('devreTamam', METINLER.devreTamam))
       }));
     },

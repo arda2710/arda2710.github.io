@@ -146,9 +146,10 @@
         /* Simge <use href="#icon-robot"> ile DEĞİL, gömülü: portal.html'de
            o sprite yok (yalnızca ders sayfalarında tanımlı) ve modül üç
            sayfada da aynı çalışmalı. */
-        /* 2026-09-30: Blender render'ı (blender/esyalar2.py → ai-kure.webp):
-           parlak mavi küre, gözleri ışıyan yüz ekranı, sarı anten. */
-        '<img class="ai-kure" src="assets/img/esya/ai-kure.webp" width="56" height="56" alt="" draggable="false">' +
+        /* 2026-12-10: gerçek nesne (blender/ai-asistan.py "kutu" → ai-asistan.webp): kırmızı PLA kutu, OLED gözler;
+           ikinci kare gözler kapalı (göz kırpma, ai-helper.css). Eski mavi küre: esyalar2.py "ai". */
+        '<img class="ai-asistan" src="assets/img/esya/ai-asistan.webp" width="62" height="62" alt="" draggable="false">' +
+        '<img class="ai-asistan ai-asistan-goz" src="assets/img/esya/ai-asistan-goz.webp" width="62" height="62" alt="" draggable="false">' +
       '</button>';
     document.body.appendChild(kok);
 

@@ -960,3 +960,87 @@ body.learner-gate-locked .learner-badge { display: none; }
   .learner-badge-pop { width: min(264px, calc(100vw - 24px)); right: -8px; }
   .learner-badge-pop::before { right: 18px; }
 }
+
+/* ---------- GİRİŞ SAHNESİ "Canlı devre" (learner-ui.js GirisSahne; 2026-12-10) ----------
+   Kalıcı kabuk: [sahne | kart yuvası]. Masaüstünde sahne kartın solunda, kartla aynı boyda; dar ekranda kartın
+   üstünde alçak bant; kısa ekranda gizli. Sahne kare bir Blender resmi; iç kutu "cover" gibi büyür (kapsayıcı
+   sorgu birimleri) ve ışık noktaları resimle birlikte ölçeklenir (yüzdeleri isaret.json'dan). */
+.learner-gate-kabuk { display: flex; align-items: stretch; gap: 14px; width: 100%; max-width: 860px; justify-content: center; }
+.learner-gate-yuva { display: flex; flex: 0 1 460px; min-width: 0; }
+.learner-gate-yuva > .learner-gate-card { flex: 1; }
+.giris-sahne {
+  position: relative; flex: 0 0 380px; overflow: hidden; container-type: size;
+  border: var(--border-w-thick) solid var(--color-border); border-radius: var(--radius-xl);
+  background: #3A2A1F; box-shadow: var(--shadow-clay-lg);
+  animation: learnerFadeIn 500ms var(--easing-default) 120ms both;
+}
+.learner-gate--intro .giris-sahne { opacity: 0; animation: none; }
+.giris-sahne-ic {
+  position: absolute; left: 50%; top: 50%; width: max(100cqw, 100cqh); aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+.giris-sahne-ic img { width: 100%; height: 100%; display: block; user-select: none; }
+.giris-sahne-ic i, .gs-kivilcim { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
+.gs-led {
+  --c: 255, 201, 74;   /* sıcak sarı; durum sınıfları değiştirir */
+  width: 10%; aspect-ratio: 1; border-radius: 50%; opacity: 0; mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255, 255, 255, .95) 0 7%, rgba(var(--c), .9) 13%, rgba(var(--c), .35) 32%, rgba(var(--c), 0) 68%);
+  transition: opacity 520ms ease-out;
+}
+.gs-led.yanik { opacity: 1; transition-duration: 60ms; }
+.gs-guc, .gs-rgb { width: 3.2%; aspect-ratio: 1; border-radius: 50%; opacity: 0; mix-blend-mode: screen; transition: opacity 300ms ease-out; }
+.gs-guc { background: radial-gradient(circle, #fff 0 12%, rgba(255, 59, 38, .95) 22%, rgba(255, 59, 38, 0) 70%); }
+.gs-rgb { width: 5%; background: radial-gradient(circle, #fff 0 10%, rgba(80, 160, 255, .9) 22%, rgba(80, 160, 255, 0) 70%); }
+.gs-acik .gs-guc { opacity: 1; }
+/* Şifre yazarken ışıklar kısılır, yalnız kartın LED'i hafif atar. */
+.gs-sifre .gs-led.yanik { opacity: .22; }
+.gs-sifre .gs-rgb { animation: gs-nefes 1.6s ease-in-out infinite; }
+@keyframes gs-nefes { 0%, 100% { opacity: .2; } 50% { opacity: .85; } }
+/* Sunucu beklerken: hızlı dönüş. */
+.gs-bekle .gs-led { animation: gs-tur 720ms linear infinite; }
+.gs-bekle .gs-led[data-i="1"] { animation-delay: 180ms; }
+.gs-bekle .gs-led[data-i="2"] { animation-delay: 360ms; }
+.gs-bekle .gs-led[data-i="3"] { animation-delay: 540ms; }
+@keyframes gs-tur { 0%, 40%, 100% { opacity: 0; } 8% { opacity: 1; } }
+/* Hata: iki kez kırmızı + kart hafif sarsılır. */
+.gs-hata .gs-led { --c: 255, 52, 40; animation: gs-hata 520ms steps(1, end) 2; }
+@keyframes gs-hata { 0% { opacity: 1; } 55% { opacity: 0; } }
+.gs-hata .giris-sahne-ic { animation: gs-sars 360ms ease-out 1; }
+@keyframes gs-sars {
+  0%, 100% { transform: translate(-50%, -50%); }
+  25% { transform: translate(calc(-50% - 5px), -50%); }
+  60% { transform: translate(calc(-50% + 4px), -50%); }
+}
+/* Başarı: hepsi yeşil yanar + kıvılcım. */
+.gs-basari .gs-led { --c: 92, 255, 138; opacity: 1; transition-duration: 80ms; }
+.gs-kivilcim { width: 0; height: 0; }
+.gs-kivilcim b { position: absolute; left: 0; top: 0; width: 4px; height: 14px; margin: -7px 0 0 -2px; border-radius: 2px;
+  background: linear-gradient(#fff, #FFD23F); opacity: 0; }
+.gs-basari .gs-kivilcim b { animation: gs-kivilcim 700ms cubic-bezier(.2, .7, .3, 1) both; }
+.gs-kivilcim b:nth-child(1) { --a: 0deg; } .gs-kivilcim b:nth-child(2) { --a: 45deg; }
+.gs-kivilcim b:nth-child(3) { --a: 90deg; } .gs-kivilcim b:nth-child(4) { --a: 135deg; }
+.gs-kivilcim b:nth-child(5) { --a: 180deg; } .gs-kivilcim b:nth-child(6) { --a: 225deg; }
+.gs-kivilcim b:nth-child(7) { --a: 270deg; } .gs-kivilcim b:nth-child(8) { --a: 315deg; }
+@keyframes gs-kivilcim {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(-6px) scaleY(.4); }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-70px) scaleY(1); }
+}
+/* Dar ekran: sahne kartın üstünde alçak bant; kart sığsın diye boyu kısalır. */
+@media (max-width: 860px) {
+  .learner-gate-kabuk { flex-direction: column; align-items: center; max-width: 460px; gap: 10px; }
+  .learner-gate-yuva { flex: 0 1 auto; width: 100%; }
+  .giris-sahne { flex: 0 0 auto; width: 100%; height: 128px; }
+  .learner-gate-yuva > .learner-gate-card { max-height: calc(min(88vh, 640px) - 138px); }
+}
+@media (max-width: 480px) {
+  .giris-sahne { height: 104px; }
+  .learner-gate-yuva > .learner-gate-card { max-height: calc(92vh - 114px); }
+}
+/* Kısa ekran: önce form. */
+@media (max-height: 620px) { .giris-sahne { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .giris-sahne, .gs-hata .giris-sahne-ic, .gs-basari .gs-kivilcim b, .gs-sifre .gs-rgb { animation: none; }
+  .gs-bekle .gs-led { animation: none; opacity: .6; }
+  .gs-hata .gs-led { animation: none; opacity: 1; }
+  .gs-led, .gs-guc, .gs-rgb { transition: none; }
+}

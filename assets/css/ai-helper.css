@@ -36,42 +36,43 @@ body:has(.modal-backdrop.show) .ai-helper {
 }
 
 .ai-helper-dugme {
-  width: 56px;
-  height: 56px;
+  /* 2026-12-10 (Arda: eski mavi küre "çok yapmacık" → "Gerçek nesne"): düğme bir DAİRE değil, masada duran gerçek bir
+     cisim — kitin parçaları gibi kırmızı PLA 3B baskı minik kutu, önünde OLED gözler (blender/ai-asistan.py "kutu").
+     Zemin yok; cismin altında yumuşak temas gölgesi. Basınca cisim içeri değil, aşağı "oturur". */
+  position: relative;
+  width: 62px;
+  height: 62px;
   padding: 0;
-  border-radius: 50%;
-  /* Zemin küre çiziminin kendisi (ai-helper.js); bu renk yalnız yedek. */
-  background: #1537A8;
-  color: #fff;
+  border-radius: 14px;
+  background: transparent;
   border: none;
-  /* Diğer birincil düğmelerle aynı "keycap" dili: ofset gölge, basınca
-     düğme içeri giriyor (bkz. .vp-btn.primary, .portal-btn). */
-  box-shadow: 0 4px 0 var(--color-accent-hover), 0 6px 18px rgba(43, 33, 24, 0.18);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform var(--t-press) var(--easing-default),
-              box-shadow var(--t-press) var(--easing-default);
 }
-.ai-helper-dugme .ai-kure { width: 56px; height: 56px; display: block; border-radius: 50%; user-select: none;
-  transition: transform .3s var(--easing-default); }
-.ai-helper-dugme:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
-/* Üstüne gelince küre hafifçe döner — döngü yok. */
-.ai-helper-dugme:hover .ai-kure { transform: rotate(-8deg) scale(1.04); }
-/* Robot arkadaş gösterince: üç nabız. */
+.ai-helper-dugme::after {
+  content: ""; position: absolute; left: 12%; right: 12%; bottom: 3px; height: 9px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(43, 33, 24, .38), rgba(43, 33, 24, 0));
+  transition: transform var(--t-press) var(--easing-default), opacity var(--t-press) var(--easing-default);
+  z-index: 0;
+}
+.ai-asistan { position: relative; z-index: 1; width: 62px; height: 62px; display: block; user-select: none; pointer-events: none;
+  transition: transform var(--t-press) var(--easing-default); }
+/* Göz kırpma: gözleri kapalı ikinci kare üstte, ~7 sn'de bir 140 ms görünür (hareketi azaltta yok). */
+.ai-asistan-goz { position: absolute; inset: 0; margin: auto; opacity: 0; animation: ai-kirp 7s steps(1, end) 2.5s infinite; }
+@keyframes ai-kirp { 0%, 97.6% { opacity: 0; } 98%, 100% { opacity: 1; } }
+.ai-helper-dugme:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+/* Üstüne gelince cisim hafifçe kalkar, gölgesi küçülür — döngü yok. */
+.ai-helper-dugme:hover .ai-asistan { transform: translateY(-3px) rotate(-3deg); }
+.ai-helper-dugme:hover::after { transform: scale(.85); opacity: .75; }
+.ai-helper-dugme:active .ai-asistan { transform: translateY(1px) scale(.97); }
+.ai-helper-dugme:active::after { transform: scale(1.05); opacity: 1; }
+/* Robot arkadaş gösterince: üç nabız (cismin çevresinde sarı halka). */
 .ai-helper-dugme.ai-vurgu { animation: ai-nabiz 1s ease-out 3; }
 @keyframes ai-nabiz {
-  0% { box-shadow: 0 4px 0 var(--color-accent-hover), 0 0 0 0 rgba(58, 123, 240, .6); }
-  100% { box-shadow: 0 4px 0 var(--color-accent-hover), 0 0 0 18px rgba(58, 123, 240, 0); }
-}
-.ai-helper-dugme:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 0 var(--color-accent-hover), 0 8px 22px rgba(43, 33, 24, 0.22);
-}
-.ai-helper-dugme:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--color-accent-hover);
+  0% { box-shadow: 0 0 0 0 rgba(255, 194, 26, .65); }
+  100% { box-shadow: 0 0 0 16px rgba(255, 194, 26, 0); }
 }
 
 .ai-helper-balon {
@@ -131,8 +132,7 @@ body:has(.modal-backdrop.show) .ai-helper {
 
 @media (max-width: 480px) {
   .ai-helper { right: 10px; bottom: calc(var(--nav-h, 0px) + 10px); }
-  .ai-helper-dugme { width: 50px; height: 50px; }
-  .ai-helper-dugme .ai-kure { width: 50px; height: 50px; }
+  .ai-helper-dugme, .ai-asistan { width: 54px; height: 54px; }
   .ai-helper-balon { max-width: calc(100vw - 32px); }
 }
 
@@ -140,6 +140,7 @@ body:has(.modal-backdrop.show) .ai-helper {
 @media (prefers-reduced-motion: reduce) {
   .ai-helper-balon { animation: none; }
   .ai-helper-dugme.ai-vurgu { animation: none; }
-  .ai-helper-dugme:hover .ai-kure { transform: none; }
+  .ai-helper-dugme:hover .ai-asistan, .ai-helper-dugme:active .ai-asistan { transform: none; }
+  .ai-asistan-goz { animation: none; }
   .ai-helper-dugme.ai-vurgu { outline: 3px solid #FFD23F; outline-offset: 3px; }
 }

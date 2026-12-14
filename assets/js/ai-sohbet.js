@@ -115,7 +115,7 @@
     kok.hidden = true;
     kok.innerHTML =
       '<header class="ai-sohbet-bas">' +
-        '<img class="ai-sohbet-kure" src="assets/img/esya/ai-kure.webp" width="32" height="32" alt="" draggable="false">' +
+        '<img class="ai-sohbet-kure" src="assets/img/esya/ai-asistan.webp" width="32" height="32" alt="" draggable="false">' +
         '<div class="ai-sohbet-ad"><strong>AI Yardımcın</strong><span class="ai-sohbet-hak"></span></div>' +
         '<button type="button" class="ai-sohbet-kapat" aria-label="Kapat">✕</button>' +
       '</header>' +

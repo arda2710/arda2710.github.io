@@ -234,10 +234,103 @@
   }
 
   // ============================================================
+  // GİRİŞ SAHNESİ "Canlı devre" (tasarım 2026-10-14 📥 Dump/2026-10-14-giris-ekrani-canli-devre.md;
+  // Arda 2026-12-10 "giriş ekranındaki canlı devreyi de yap"). Kartın yanında (telefonda üstünde) Blender
+  // sahnesi: Deneyap kartı + 4 LED (blender/giris-sahne.py → assets/img/giris/sahne.webp). Işımayı CSS
+  // verir (learner.css .giris-sahne). Yazınca ışık bir LED kayar, şifrede kısılır, beklerken döner, hatada
+  // kırmızı, başarıda hepsi yanar + kıvılcım. Sahne kapıyla bir kez kurulur, ekranlar arası KESİLMEZ.
+  // ============================================================
+  var GirisSahne = (function () {
+    // blender/giris-sahne.py → isaret.json (görüntüde 0..1, sol üstten). Sahne yeniden çizilirse buraya.
+    var NOKTA = {
+      led: [[0.1745, 0.4776], [0.2412, 0.472], [0.307, 0.4665], [0.3719, 0.4611]],
+      guc: [0.6962, 0.4612], rgb: [0.5984, 0.4777]
+    };
+    var el = null, sira = -1, sonmeZaman = [], durumZaman = null;
+    function azalt() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    function nokta(sinif, p, ek) {
+      return '<i class="' + sinif + '"' + (ek || '') + ' style="left:' + (p[0] * 100).toFixed(2) + '%;top:' + (p[1] * 100).toFixed(2) + '%"></i>';
+    }
+    function olustur() {
+      el = document.createElement('div');
+      el.className = 'giris-sahne';
+      el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '<div class="giris-sahne-ic">' +
+        '<img src="assets/img/giris/sahne.webp" alt="" draggable="false" decoding="async">' +
+        NOKTA.led.map(function (p, i) { return nokta('gs-led', p, ' data-i="' + i + '"'); }).join('') +
+        nokta('gs-guc', NOKTA.guc) + nokta('gs-rgb', NOKTA.rgb) +
+        '<span class="gs-kivilcim" style="left:' + ((NOKTA.led[1][0] + NOKTA.led[2][0]) * 50).toFixed(2) + '%;top:' +
+          (NOKTA.led[1][1] * 100).toFixed(2) + '%"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></span>' +
+        '</div>';
+      sira = -1;
+      return el;
+    }
+    function ledler() { return el ? el.querySelectorAll('.gs-led') : []; }
+    function yak(i, sure) {
+      var l = ledler()[i]; if (!l) return;
+      clearTimeout(sonmeZaman[i]);
+      l.classList.add('yanik');
+      sonmeZaman[i] = setTimeout(function () { l.classList.remove('yanik'); }, sure || 520);
+    }
+    function durum(ad, acik) { if (el) el.classList.toggle('gs-' + ad, !!acik); }
+    return {
+      olustur: olustur,
+      el: function () { return el; },
+      /* Açılış: GÜÇ ışığı yanar, LED'ler bir tur döner. */
+      acilis: function (gecikme) {
+        if (!el) return;
+        setTimeout(function () {
+          if (!el) return;
+          durum('acik', true);
+          if (azalt()) return;
+          [0, 1, 2, 3].forEach(function (i) { setTimeout(function () { yak(i, 380); }, 260 + i * 140); });
+        }, gecikme || 0);
+      },
+      /* Ad / kullanıcı adı yazınca: her harfte ışık bir LED kayar. */
+      harf: function () {
+        if (!el || el.classList.contains('gs-bekle')) return;
+        durum('sifre', false);
+        sira = (sira + 1) % 4;
+        yak(sira);
+      },
+      sifre: function (acik) { durum('sifre', acik); },
+      bekle: function (acik) { durum('bekle', acik); },
+      hata: function () {
+        if (!el) return;
+        durum('bekle', false); durum('hata', false);
+        void el.offsetWidth;   // aynı hata üst üste gelince animasyon baştan oynasın
+        durum('hata', true);
+        clearTimeout(durumZaman);
+        durumZaman = setTimeout(function () { durum('hata', false); }, 1100);
+      },
+      basari: function () {
+        if (!el) return;
+        durum('bekle', false); durum('sifre', false); durum('hata', false);
+        durum('basari', true);
+        clearTimeout(durumZaman);
+        durumZaman = setTimeout(function () { durum('basari', false); }, 1600);
+      },
+      birak: function () { el = null; sonmeZaman.forEach(clearTimeout); sonmeZaman = []; clearTimeout(durumZaman); },
+      gorunur: function () { return !!(el && el.getBoundingClientRect().height > 0 && getComputedStyle(el).display !== 'none'); }
+    };
+  })();
+  window.GirisSahne = GirisSahne;
+
+  /* Başarı anı: sahne görünürse önce kutlama (~0,7 sn), sonra devam. Sahne yoksa, gizliyse ya da
+     "hareketi azalt" açıksa bekletmez. */
+  function basariIleDevam(devam) {
+    if (GirisSahne.gorunur() && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      GirisSahne.basari();
+      setTimeout(devam, 700);
+    } else devam();
+  }
+
+  // ============================================================
   // GATE — .learner-gate kabuğu, tek DOM elemanı; ekranlar arası
   // geçiş içeriğini değiştirerek olur (yeniden açılıp kapanmaz).
   // ============================================================
   var gateEl = null;
+  var gateYuva = null;
   var lockedScreen = false;
   var lastFocus = null;
 
@@ -311,9 +404,27 @@
       if (e.target === gateEl && !lockedScreen) closeGate();
     });
     document.addEventListener('keydown', onGateKeydown);
+    /* Canlı devre: kabuk kalıcı; setScreen yalnız yuvayı (kartı) değiştirir, sahne kesilmez. */
+    var kabuk = document.createElement('div');
+    kabuk.className = 'learner-gate-kabuk';
+    kabuk.appendChild(GirisSahne.olustur());
+    gateYuva = document.createElement('div');
+    gateYuva.className = 'learner-gate-yuva';
+    kabuk.appendChild(gateYuva);
+    gateEl.appendChild(kabuk);
+    gateEl.addEventListener('input', function (e) {
+      var h = e.target;
+      if (!h || h.tagName !== 'INPUT') return;
+      if (h.closest('.learner-gate-pass')) GirisSahne.sifre(true); else GirisSahne.harf();
+    });
+    gateEl.addEventListener('focusin', function (e) {
+      GirisSahne.sifre(!!(e.target && e.target.closest && e.target.closest('.learner-gate-pass')));
+    });
     document.body.appendChild(gateEl);
     kilitle();
     arkayiKapat();
+    // Açılış ışığı: giriş gösterisi varsa o bitince (girisGosterisi gec), yoksa hemen.
+    setTimeout(function () { if (gateEl && !gateEl.classList.contains('learner-gate--intro')) GirisSahne.acilis(250); }, 0);
     return gateEl;
   }
 
@@ -350,6 +461,8 @@
     document.removeEventListener('keydown', onGateKeydown);
     gateEl.parentNode.removeChild(gateEl);
     gateEl = null;
+    gateYuva = null;
+    GirisSahne.birak();
     kilidiAc();
     arkayiAc();
     if (lastFocus && typeof lastFocus.focus === 'function') {
@@ -366,7 +479,7 @@
        zaten kapatılamayan bir giriş ekranının üstünde göstermenin
        anlamı yok, çocuğa iki ayrı kapı varmış gibi duruyor. */
     document.body.classList.toggle('learner-gate-locked', lockedScreen);
-    gate.innerHTML = '<div class="learner-gate-card">' +
+    gateYuva.innerHTML = '<div class="learner-gate-card">' +
       '<div class="learner-gate-serit" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
       (lockedScreen ? '' : '<button type="button" class="learner-gate-close" aria-label="Kapat">✕</button>') +
       html +
@@ -424,6 +537,7 @@
       ? '<span class="learner-gate-spin" aria-hidden="true"></span> ' + esc(busyLabel)
       : esc(idleLabel);
     clearTimeout(sabirZaman);
+    GirisSahne.bekle(busy);
     if (busy) {
       sabirZaman = setTimeout(function () { sabirNotu(true); }, 3500);
     } else {
@@ -436,6 +550,7 @@
     if (!el) return;
     el.textContent = msg;
     el.classList.add('show');
+    GirisSahne.hata();
   }
   function hideError(gate) {
     var el = gate.querySelector('.learner-gate-error');
@@ -710,6 +825,7 @@
         '<button type="button" class="portal-btn primary learner-gate-cta" id="gateStartBtn">Başlayalım</button>' +
       '</div>';
     setScreen(html, true); // her hâlükârda kilitli: kullanıcı adı ekrandan kazara kaybolmasın
+    GirisSahne.basari();
     var gate = gateEl;
     var copyBtn = gate.querySelector('#gateCopyBtn');
     copyBtn.addEventListener('click', function () { copyCode(kadi, copyBtn); });
@@ -801,11 +917,13 @@
         if (window.FX) FX.sound('unlock');
         paintBadge();
         kapiZorunlu = false;
-        closeGate();
-        /* Giriş yapan çocuk BAŞKA bir çocuk olabilir: bellekteki XP
-           eski hesabınki. Yeniden yükleme bütün modüllere yeniden
-           okutur (bkz. learner.js switchBox yorumu). */
-        hesapDegisti();
+        basariIleDevam(function () {
+          closeGate();
+          /* Giriş yapan çocuk BAŞKA bir çocuk olabilir: bellekteki XP
+             eski hesabınki. Yeniden yükleme bütün modüllere yeniden
+             okutur (bkz. learner.js switchBox yorumu). */
+          hesapDegisti();
+        });
       }).catch(function (err) {
         setBusy(btn, false, '', 'Gir');
         reasonFromError(err).then(function (msg) { showError(gate, msg); });
@@ -858,8 +976,7 @@
         if (window.FX) FX.sound('unlock');
         paintBadge();
         kapiZorunlu = false;
-        closeGate();
-        hesapDegisti();
+        basariIleDevam(function () { closeGate(); hesapDegisti(); });
       }).catch(function (err) {
         setBusy(btn, false, '', 'Şifremi değiştir');
         reasonFromError(err).then(function (msg) { showError(gate, msg); });
@@ -978,6 +1095,7 @@
       /* Yarıda atlatılırsa sahnenin kendi animasyonları sonuna getirilir:
          uçuş, öğelerin son hâlinden ölçülür. */
       try { sahne.getAnimations({ subtree: true }).forEach(function (a) { a.finish(); }); } catch (err) {}
+      GirisSahne.acilis(Math.round(sure * 0.6));
       var kart = gate.querySelector('.learner-gate-card');
       var etiket = kart && kart.querySelector('.learner-gate-eyebrow');
       if (kart && etiket && typeof sahne.animate === 'function') baglantiliGecis(kart, etiket, sure);

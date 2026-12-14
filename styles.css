@@ -102,7 +102,7 @@
   --yumusak-turuncu:   rgba(242, 140, 28, 0.16);
   --yumusak-mavi:      rgba(45, 98, 181, 0.12);
   --yumusak-sari:      rgba(249, 185, 26, 0.16);   /* Modül 6 (renk-sari saydam) */
-  /* GEÇİCİ (S1): Modül 6'nın öbür adayı açık mavinin türevi (?m6=acikmavi); Arda onaylayınca silinir. */
+  /* Modül 7 (renk-acikmavi saydam; 6.1'in ?m6=acikmavi adayı da kullanır). */
   --yumusak-acikmavi:  rgba(63, 166, 220, 0.14);
 
   /* Modül rengi: varsayılan Modül 1 (kırmızı).
@@ -300,7 +300,7 @@
   --yumusak-turuncu:   rgba(245, 154, 58, 0.20);
   --yumusak-mavi:      rgba(79, 134, 224, 0.22);
   --yumusak-sari:      rgba(249, 194, 60, 0.20);   /* Modül 6 */
-  /* GEÇİCİ (S1): açık mavi adayın koyu türevi (?m6=acikmavi); Arda onaylayınca silinir. */
+  /* Modül 7 (renk-acikmavi saydam; 6.1'in ?m6=acikmavi adayı da kullanır). */
   --yumusak-acikmavi:  rgba(79, 182, 232, 0.22);
 }
 
@@ -343,9 +343,45 @@
   --modul-cizgi:       var(--cizgi-sari);
   --modul-yumusak:     var(--yumusak-sari);
 }
+/* Modül 7 (Motor Sürücü): açık mavi, paletin boştaki tek rengi (Ders 7.1 talimatı §2.3; Arda görsel turda kesinleştirir).
+   Krem zeminde canlı açık mavi 2,6:1: başlık, çizgi ve nokta METİN tonunu alır (Modül 6'nın sarı kalıbı); canlı ton dolguda. */
+[data-modul="7"] {
+  --modul-baslik:      var(--metin-acikmavi);
+  --modul:             var(--metin-acikmavi);
+  --modul-dolgu:       var(--dolgu-acikmavi);
+  --modul-dolgu-yazi:  var(--koyu-yazi);
+  --modul-yuzey:       var(--yuzey-acikmavi);
+  --modul-metin:       var(--metin-acikmavi);
+  --modul-cizgi:       var(--cizgi-acikmavi);
+  --modul-yumusak:     var(--yumusak-acikmavi);
+}
+/* Modül 8 (Robot Araç — Kumanda): GEÇİCİ SEÇİM (Ders 8.1 talimatı task-6-talimat-8-1.md §8.5; Arda seçer, RU R10): Modül 7'nin
+   açık mavisi (robot dersleri tek renk; palette boş renk yok). Arda ayrı renk isterse palete yeni altılı onun seçimiyle girer. */
+[data-modul="8"] {
+  --modul-baslik:      var(--metin-acikmavi);
+  --modul:             var(--metin-acikmavi);
+  --modul-dolgu:       var(--dolgu-acikmavi);
+  --modul-dolgu-yazi:  var(--koyu-yazi);
+  --modul-yuzey:       var(--yuzey-acikmavi);
+  --modul-metin:       var(--metin-acikmavi);
+  --modul-cizgi:       var(--cizgi-acikmavi);
+  --modul-yumusak:     var(--yumusak-acikmavi);
+}
+/* Modül 9 (Robot Araç — Rota): KESİN (2026-12-07, Arda: "sen seç rengi"): Modül 7 ve 8'in açık mavisi
+   (robot araç dersleri tek renk; palette boş renk yok). */
+[data-modul="9"] {
+  --modul-baslik:      var(--metin-acikmavi);
+  --modul:             var(--metin-acikmavi);
+  --modul-dolgu:       var(--dolgu-acikmavi);
+  --modul-dolgu-yazi:  var(--koyu-yazi);
+  --modul-yuzey:       var(--yuzey-acikmavi);
+  --modul-metin:       var(--metin-acikmavi);
+  --modul-cizgi:       var(--cizgi-acikmavi);
+  --modul-yumusak:     var(--yumusak-acikmavi);
+}
 /* GEÇİCİ (S1): Modül 6'nın öbür adayı adreste, gerçek sayfada karşılaştırmak için: ?m6=acikmavi
-   (tema.js → <html data-m6>; 6.1 sayfası ve portalın Modül 6 kutusu). Arda onaylayınca bu blok,
-   tema.js'teki kanca ve --yumusak-acikmavi silinir. */
+   (tema.js → <html data-m6>; 6.1 sayfası ve portalın Modül 6 kutusu). Arda onaylayınca bu blok ve
+   tema.js'teki kanca silinir; --yumusak-acikmavi KALIR (Modül 7'nin, Ders 7.1 talimatı §2.3). */
 :root[data-m6="acikmavi"][data-modul="6"],
 :root[data-m6="acikmavi"] [data-modul="6"] {
   --modul-baslik:      var(--metin-acikmavi);
@@ -2118,6 +2154,11 @@ body[data-adim="1"]:not([data-kablo-goruldu]) #simulationBox #layer-kart, body[d
   font-size: .9em; line-height: inherit; border-radius: 6px; background: #1F2430; color: #F5E6B8;
   user-select: none; -webkit-user-select: none;
 }
+/* 9.1 (ders.kodCipleri): bir sabitin satırında kısa not ("kalibre et"); kadran çipiyle aynı kural (tıklanmaz, seçilmez). */
+.kod-onizleme .kod-cip {
+  margin-left: 8px; padding: 0 6px; font-size: .9em; line-height: inherit; border-radius: 6px; background: #1F2430; color: #F5E6B8;
+  user-select: none; -webkit-user-select: none; pointer-events: none;
+}
 .kod-onizleme .kod-kadran-cip img { width: 1.2em; height: 1.2em; object-fit: contain; }
 /* Robot dersi beyan kartının ve yükleme kartının doğru-hâl görseli (ders-arac.js; .hata-foto çerçevesi, eni .wd-adim3-panel'inki). */
 .beyan-gorsel { max-width: 420px; margin-top: 8px; }
@@ -2191,6 +2232,75 @@ body[data-adim="1"]:not([data-kablo-goruldu]) #simulationBox #layer-kart, body[d
   font-family: 'Fira Code', monospace; font-size: 12px; font-weight: 800; line-height: 1; color: var(--color-text);
 }
 .ks-esik-isaret::after { content: ""; position: absolute; left: 50%; bottom: -2px; width: 2px; height: 14px; margin-left: -1px; background: var(--color-text); }
+/* 8.1'den beri (lesson-engine.js kodSahneHtml sabit/sinirla/bolge, esik'in sabit adı; talimat task-6-talimat-8-1.md §5). Yalnız yeni
+   sınıflar; ölçü ve renkler yukarıdaki .ks-esik/.ks-esle kurallarından (yeni renk yok). */
+.ks-dogru:has(> .ks-esik-ad) { height: 44px; }
+.ks-esik-ad {
+  position: absolute; left: 50%; top: 30px; translate: -50% 0; white-space: nowrap;
+  font-family: 'Fira Code', monospace; font-size: 11px; font-weight: 700; line-height: 1; color: var(--color-text-dim);
+}
+.ks-sabit .ks-sayi { font-family: 'Fira Code', monospace; }
+.ks-sinirla { flex-wrap: wrap; }
+/* Tek cetvel: çift cetvelin uzun kesikli uç çizgileri (first-child kuralı) burada yok. */
+.ks-sinirla .ks-cetvel i::before, .ks-sinirla .ks-cetvel i::after { height: 14px; border-left-style: solid; }
+.ks-sinir-uc { position: absolute; top: -7px; width: 4px; height: 18px; border-radius: 2px; background: #FF6B6B; }
+.ks-sinir-uc.is-alt { left: -2px; }
+.ks-sinir-uc.is-ust { right: -2px; }
+.ks-sinirla-isaret {
+  position: absolute; top: 50%; left: 100%; width: 10px; height: 10px; border-radius: 50%;
+  translate: -50% -50%; background: #F2B53A; box-shadow: 0 0 0 2px var(--color-surface);
+}
+/* 8.2 (ledCheck.sonraHtml; talimat §4.5): Evet'ten sonra yere iniş sırası ve "Yerde olmadı mı?". */
+.zemin-sira { margin: 12px 0 8px; padding-left: 24px; display: grid; gap: 6px; }
+.yerde-olmadi ol { margin: 0; padding: 0 var(--space-4) var(--space-3) 36px; display: grid; gap: 8px; }
+/* 8.2 (lesson-engine.js kodSahneHtml zincir, iç içe sinirla; talimat task-7-talimat-8-2.md §6). Ölçü ve renk .ks-cip/.ks-not'tan. */
+.ks-zincir { flex-wrap: wrap; }
+.ks-zincir-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ks-kosul { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--color-border); font-size: 12px; }
+.ks-kosul code { font-family: 'Fira Code', monospace; font-weight: 700; background: none; padding: 0; color: inherit; }
+.ks-kosul small { font-family: 'Fira Code', monospace; font-size: 11px; color: var(--color-text-dim); }
+.ks-kosul.is-bu { border-color: #F2B53A; box-shadow: inset 3px 0 0 #F2B53A; }
+.ks-kosul.is-hicbiri { border-style: dashed; color: var(--color-text-dim); }
+.ks-sinirla.is-esle .ks-cetvel:first-child i::before, .ks-sinirla.is-esle .ks-cetvel:first-child i::after { height: 54px; border-left-style: dashed; }
+/* 9.1 (lesson-engine.js kodSahneHtml dongu, hesaplı sabit; sahneKareHtml disAci; talimat task-8-talimat-9-1.md §4). Yalnız yeni
+   sınıflar; renk ve ölçü yukarıdaki kurallardan. */
+.ks-dongu { flex-wrap: wrap; }
+.ks-dongu-hucreler { display: inline-flex; gap: 6px; }
+.ks-dongu-hucre {
+  min-width: 26px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--color-border); text-align: center;
+  font-family: 'Fira Code', monospace; font-size: 12px; font-weight: 700; color: var(--color-text-dim); transition: background .2s, color .2s;
+}
+.ks-dongu-hucre.is-on { background: #F2B53A; border-color: #F2B53A; color: #16181C; }
+.ks-dongu-hucre.is-son { border-style: dashed; text-decoration: line-through; }
+.ks-sabit-ifade { flex-wrap: wrap; }
+.ks-ifade { display: inline-flex; align-items: center; gap: 6px; font-family: 'Fira Code', monospace; font-size: 12px; font-weight: 700; color: var(--color-text); }
+.ks-aci { flex-wrap: wrap; justify-content: center; }
+.ks-aci-svg { width: 190px; height: 130px; }
+.ks-aci-sekil { fill: none; stroke: var(--color-text-muted); stroke-width: 3; stroke-linejoin: round; }
+.ks-aci-dilim { fill: var(--color-text-muted); opacity: .3; }
+.ks-aci-uzanti { stroke: var(--color-text-muted); stroke-width: 2; stroke-dasharray: 5 5; }
+.ks-aci-yay, .ks-aci-uc { fill: none; stroke: #F2B53A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.ks-aci-yazilar { display: grid; gap: 4px; font-size: 13px; color: var(--color-text); }
+.ks-aci-dis { font-weight: 800; }
+.ks-aci-toplam { font-family: 'Fira Code', monospace; font-size: 12px; color: var(--color-text-dim); }
+.ks-bolge { flex-wrap: wrap; }
+.ks-bolge .ks-bolge-dogru { width: 260px; height: 46px; }
+.ks-bolge-bant { position: absolute; left: 38%; right: 38%; top: 17px; height: 7px; border-radius: 3px; background: #F2B53A; opacity: .75; }
+.ks-bolge .ks-esik-isaret.is-alt, .ks-bolge .ks-esik-ad.is-alt { left: 38%; }
+.ks-bolge .ks-esik-isaret.is-ust, .ks-bolge .ks-esik-ad.is-ust { left: 62%; }
+/* Adlar işaretin dış yanına yaslanır (geriEsik sola, ileriEsik sağa): bant dar, ortalanınca üst üste biniyordu. */
+.ks-bolge .ks-esik-ad.is-alt { translate: -100% 0; padding-right: 2px; }
+.ks-bolge .ks-esik-ad.is-ust { translate: 0 0; padding-left: 2px; }
+.ks-bolge-isaret {
+  position: absolute; left: 50%; top: 20px; width: 8px; height: 8px; border-radius: 50%;
+  translate: -50% -50%; background: var(--color-text); box-shadow: 0 0 0 2px var(--color-surface);
+}
+.ks-bolge-yon {
+  position: absolute; top: 30px; font-family: 'Fira Code', monospace; font-size: 11px; font-weight: 700; line-height: 1;
+  color: var(--color-text-dim);
+}
+.ks-bolge-yon.is-geri { left: 0; }
+.ks-bolge-yon.is-ileri { right: 0; }
 
 /* "Olmadı" hata sahneleri (LessonEngine.hataKartlariHtml). */
 .hata-sahne { margin: 12px 0; }
@@ -2543,6 +2653,27 @@ body[data-adim="1"]:not([data-kablo-goruldu]) #simulationBox #layer-kart, body[d
    detay gerekirse tiklayip tam boyutta acilir. */
 .pin-map-figure img { display: block; width: 100%; height: auto; max-height: 420px; object-fit: contain; }
 .pin-map-note { margin-top: 6px; opacity: 0.75; font-size: var(--text-md, 13px); }
+/* Sayfa içi büyütme penceresi (lesson-engine.js pinBuyut): yeni sekme yerine. */
+.pin-buyut {
+  border: 0; padding: 0; background: transparent;
+  margin: auto;   /* genel * { margin:0 } sıfırlaması tarayıcının ortalamasını siliyordu */
+  max-width: min(96vw, 1100px); max-height: 92vh; overflow: visible;
+}
+.pin-buyut::backdrop { background: rgba(30, 22, 15, .72); }
+.pin-buyut img {
+  display: block; max-width: min(96vw, 1100px); max-height: 92vh; width: auto; height: auto;
+  background: #fff; border-radius: var(--radius-lg, 14px); box-shadow: 0 18px 50px rgba(0,0,0,.45);
+}
+.pin-buyut-kapat {
+  position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border-radius: 50%;
+  border: 2px solid #fff; background: var(--color-primary, #B5141B); color: #fff;
+  font-size: 24px; line-height: 1; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.3);
+}
+.pin-buyut-kapat:focus-visible { outline: 3px solid #FFD54A; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .pin-buyut[open] { animation: pin-buyut-ac .18s ease-out; }
+  @keyframes pin-buyut-ac { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+}
 
 /* ============================================================
    ETKİLEŞİM HİJYENİ (Web Interface Guidelines denetimi, 2026-09-21)

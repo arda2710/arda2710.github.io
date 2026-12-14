@@ -133,7 +133,31 @@
       aciklama: "Kolun sayısı LED'in ne kadar parlayacağına karar verir: if ile eşik, map ile aralık çevirme, analogWrite ile parlaklık.",
       donanim: "USB'yi çıkar → LED kablosunu D9'dan MI'ya (kodda D5) taşı, kumanda kolu bağlı kalsın → kodu yükle, kolu it.",
       kanca: "Kolun sayısını okudun. Şimdi o sayı LED'in ne kadar parlayacağına karar verecek.",
-      merak: 'LED yalnız yanıp sönmez: kolu ittikçe yavaş yavaş parlayabilir mi?' }
+      merak: 'LED yalnız yanıp sönmez: kolu ittikçe yavaş yavaş parlayabilir mi?' },
+    { id: '7_1', no: '7.1', modul: 7, sayfa: 'lesson-7-1.html', ikon: 'icon-bolt',
+      ad: 'Motor Sürücüyle İleri, Dur, Geri', sekme: 'Motor Sürücü', rozet: 'On İkinci Kıvılcım',
+      aciklama: "Kart ilk kez hareket verir: motor sürücü I2C ile komut alır, iki motoru powerbank'ın gücüyle döndürür; motorlar karşılıklı takılı.",
+      donanim: "USB'yi çıkar → sürücüyü I2C ile bağla, motor kablolarını ve güç kablosunu sürücüye sık → güç fişi çıkıkken, tekerlekler havada kodu yükle → fişi powerbank'a tak.",
+      kanca: 'Şimdiye kadar kart ışık yaktı ve sayı okudu. Şimdi ilk kez bir şeyi hareket ettirecek: aracın iki motorunu.',
+      merak: 'Kart bir aracın tekerleklerini önce ileri, sonra geri döndürebilir mi?' },
+    { id: '8_1', no: '8.1', modul: 8, sayfa: 'lesson-8-1.html', ikon: 'icon-play',
+      ad: 'Kumandayla İleri ve Geri', sekme: 'İleri / Geri', rozet: 'On Üçüncü Kıvılcım',
+      aciklama: 'Kolu ittiğin kadar tekerlekler hızlanır, bırakınca durur: ölü bölge, map ve constrain, en fazla %20 hız.',
+      donanim: "Kartı, sürücüyü, kumanda kolunu ve powerbank'ı araca kur → güç fişi çıkıkken yükle → tekerlekler havadayken fişi tak, kolu it.",
+      kanca: 'Motorlar sabit komutla döndü. Şimdi aracın üstündeki kumanda koluyla tekerlekleri sen yöneteceksin.',
+      merak: 'Kolu ne kadar itersen tekerlekler o kadar hızlı dönebilir mi?' },
+    { id: '8_2', no: '8.2', modul: 8, sayfa: 'lesson-8-2.html', ikon: 'icon-repeat',
+      ad: 'Kumandayla Sağa ve Sola', sekme: 'Sağa / Sola', rozet: 'On Dördüncü Kıvılcım',
+      aciklama: "Kolu yana ittiğinde araç olduğu yerde döner: X ekseni ve pivot dönüş; araç artık powerbank'la, kablosuz sürülür.",
+      donanim: "8.1'in aracı → kodu bilgisayardan yükle, havada iki yönü dene → fişi çek, kartı kart kablosuyla powerbank'a bağla → yere koy, fişi tak, sür.",
+      kanca: 'Kol tekerlekleri ileri geri döndürüyor. Şimdi araç olduğu yerde dönmeyi öğrenecek, sonra onu yerde süreceksin.',
+      merak: 'Araç hiç ilerlemeden olduğu yerde dönebilir mi?' },
+    { id: '9_1', no: '9.1', modul: 9, sayfa: 'lesson-9-1.html', ikon: 'icon-dice',
+      ad: 'Kodla Dörtgen ve Üçgen', sekme: 'Dörtgen / Üçgen', rozet: 'On Beşinci Kıvılcım',
+      aciklama: 'Kumanda kolu kullanılmaz: araç kodla, kendi kendine dörtgen ve üçgen çizer. for döngüsü, dış açı ve kalibrasyon.',
+      donanim: "Kodu yükle, havada dene → fişi çek, kartı kart kablosuyla powerbank'a bağla → aracı geniş, boş zemine koy, güç fişini tak → köşeler 90°'ye yaklaşana kadar sureDon90'ı ayarla.",
+      kanca: 'Aracı sen sürdün. Şimdi kodla kendi kendine şekil çizecek.',
+      merak: 'Araç sen dokunmadan yerde bir kare çizebilir mi?' }
   ];
 
   LISTE.forEach(function (d, i) {

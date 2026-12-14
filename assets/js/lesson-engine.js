@@ -300,7 +300,7 @@ window.LessonEngine = (function () {
       <div class="pin-map-body" id="${id}" hidden>
         <p class="step-card-desc">${o.body}</p>
         <a class="pin-map-figure" href="${img}" target="_blank" rel="noopener"
-           title="Büyütmek için tıkla">
+           title="Büyütmek için tıkla" onclick="return LessonEngine.pinBuyut(event, this)">
           <img src="${img}" alt="${o.alt || ''}" loading="lazy">
         </a>
         <p class="step-card-desc pin-map-note">Büyütmek için resme tıkla.</p>
@@ -310,6 +310,29 @@ window.LessonEngine = (function () {
 
   /* Hangi gövdeyi açacağını aria-controls'tan okur — eskiden `pinMapBody`
      id'si işin içine gömülüydü, o yüzden sayfada tek bir panel olabiliyordu. */
+  /* Pin haritasını sayfa içinde büyüt (Canlı devre tasarımı "Ek", 12-10): eskiden resim yeni sekmede
+     açılıyordu, çocuk siteden çıkıyordu. <dialog> kullanır; Esc, kapat düğmesi ya da resmin dışına tıklama
+     kapatır. Bağlantı href'i yedek kalır (dialog yoksa ya da yeni sekme için Ctrl/orta tık). */
+  function pinBuyut(ev, a) {
+    if (ev && (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button === 1)) return true;
+    if (typeof HTMLDialogElement === 'undefined') return true;
+    let dlg = document.getElementById('pinBuyutPencere');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'pinBuyutPencere'; dlg.className = 'pin-buyut';
+      dlg.setAttribute('aria-label', 'Pin haritası, büyük');
+      dlg.innerHTML = '<button type="button" class="pin-buyut-kapat" aria-label="Kapat">×</button><img alt="">';
+      dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('.pin-buyut-kapat')) dlg.close(); });
+      document.body.appendChild(dlg);
+    }
+    const kaynak = a.querySelector('img');
+    const im = dlg.querySelector('img');
+    im.src = a.getAttribute('href'); im.alt = kaynak ? kaynak.alt : '';
+    dlg.showModal();
+    if (window.FX) { try { FX.sound('step'); } catch (e) {} }
+    return false;
+  }
+
   function togglePinMap(btn) {
     const body = document.getElementById(btn.getAttribute('aria-controls'));
     if (!body) return;
@@ -443,6 +466,14 @@ window.LessonEngine = (function () {
   const ARACLAR = { Joystick: { resim: 'assets/img/kod/kumanda.webp', ad: 'kumanda kolu' },
     // Robot dersleri (7.1+): Deneyap Çift Kanallı Motor Sürücü (M20); resim blender/kod-sahne.py (varlık #9).
     DualMotorDriver: { resim: 'assets/img/kod/surucu.webp', ad: 'motor sürücü' } };
+  /* Dersin sayısal sabitleri (DersModel.sabitler) ve bir ifadenin sayısı: tamsayı ya da tablodaki ad; çözülemezse null. ctlIsimler
+     (pin haritası) ayrı kalır: sayısal sabit oraya girseydi pin sanılırdı. */
+  function ctlSayilar() { return window.DersModel ? DersModel.sabitler(cfg.ctlLines) : {}; }
+  function ctlSayi(x) {
+    if (/^-?\d+$/.test(x)) return +x;
+    const s = ctlSayilar();
+    return Object.prototype.hasOwnProperty.call(s, x) && typeof s[x] === 'number' ? s[x] : null;
+  }
   // Kodda tanımlanan araçlar: `Joystick KumandaKolu;` → { KumandaKolu: 'Joystick' }.
   function ctlAraclar() {
     const a = {};
@@ -483,6 +514,46 @@ window.LessonEngine = (function () {
     if (n % 100) return EK_ON[(n % 100) / 10];
     return n % 1000000 ? 'den' : 'dan';   // yüz, bin / milyon
   }
+  /* Karar zinciri (8.2+; talimat task-7-talimat-8-2.md §6.1): if / else if satırı, aynı girintide en az ÜÇ koşullu zincirin
+     üyesiyse { kosullar, sira, degilse }; değilse null (iki koşullu zincir 8.1'in esik'i kalır). Metin ve sayı koddan;
+     eşik adı DersModel.sabitler'den çözülür, çözülemezse null. */
+  const KOSUL_SATIRI = /^(\s*)(\}\s*else\s+)?if\s*\((.*)\)\s*\{\s*$/;
+  function zincirOf(i) {
+    const satir = (cfg.ctlLines || []).map(function (l) { return String(l.code || '').replace(/\/\/.*$/, '').replace(/\s+$/, ''); });
+    const ilk = KOSUL_SATIRI.exec(satir[i] || '');
+    if (!ilk) return null;
+    const g = ilk[1], girinti = function (s) { return /^\s*/.exec(s)[0].length; };
+    let bas = i;
+    while (KOSUL_SATIRI.exec(satir[bas]) && KOSUL_SATIRI.exec(satir[bas])[2]) {
+      let k = bas - 1;
+      for (; k >= 0; k--) {
+        if (!satir[k].trim() || girinti(satir[k]) > g.length) continue;
+        break;
+      }
+      if (k < 0 || girinti(satir[k]) !== g.length || !KOSUL_SATIRI.test(satir[k])) return null;
+      bas = k;
+    }
+    const s = ctlSayilar(), kosullar = [];
+    let sira = -1, degilse = false;
+    for (let k = bas; k < satir.length; k++) {
+      if (!satir[k].trim() || (k > bas && girinti(satir[k]) > g.length)) continue;
+      const m = KOSUL_SATIRI.exec(satir[k]);
+      if (m && m[1] === g && (k === bas || m[2])) {
+        const kosul = { metin: m[3].trim() }, p = /^([A-Za-z_]\w*)\s*(>=|<=|>|<)\s*([A-Za-z_]\w*|-?\d+)$/.exec(kosul.metin);
+        if (p) {
+          kosul.ad = p[1]; kosul.op = p[2];
+          if (/^-?\d+$/.test(p[3])) { kosul.esikAd = null; kosul.esik = +p[3]; }
+          else { kosul.esikAd = p[3]; kosul.esik = typeof s[p[3]] === 'number' ? s[p[3]] : null; }
+        }
+        if (k === i) sira = kosullar.length;
+        kosullar.push(kosul);
+        continue;
+      }
+      if (/^\s*\}\s*else\s*\{\s*$/.test(satir[k])) { degilse = true; }
+      break;
+    }
+    return kosullar.length >= 3 && sira >= 0 ? { tip: 'zincir', kosullar: kosullar, sira: sira, degilse: degilse } : null;
+  }
   const ESIK_METNI = { '>': 'büyükse', '<': 'küçükse', '>=': 'büyük ya da eşitse', '<=': 'küçük ya da eşitse' };
   /* Hız kadranı (robot dersleri; varlık #10, blender/kod-sahne.py KADRAN = { bas: -120, yay: 240 }): %0 → KADRAN_BAS derece,
      %100 → KADRAN_BAS + KADRAN_YAY (0° yukarı, saat yönü). Elle aktarılır; tests/test-altyapi.mjs betiğin metninden denetler. */
@@ -508,11 +579,25 @@ window.LessonEngine = (function () {
       return { tip: 'isim', ad: m[1], pin: m[2], renk: pinRengi(m[2], m[1]) };
     }
     /* Robot dersleri (7.1+): adında "hiz" geçen tamsayı sabit kadranda. Değer DersModel'den (okunamazsa null: ibre yok, sayı
-       uydurulmaz), sınır dersin verisinden (ders.hizSiniri: 7.x 70, 8.x/9.x 20; RK A-5; yoksa null: sınır çizgisi yok). */
+       uydurulmaz), sınır dersin verisinden (ders.hizSiniri: 7.x, 8.x, 9.x 20; RK A-5; yoksa null: sınır çizgisi yok). */
     if ((m = /^\s*const\s+int\s+(\w+)\s*=/.exec(c)) && /hiz/i.test(m[1])) {
-      const s = window.DersModel ? DersModel.sabitler(cfg.ctlLines) : {};
+      const s = ctlSayilar();
       return { tip: 'hiz', ad: m[1], deger: typeof s[m[1]] === 'number' ? s[m[1]] : null,
         sinir: typeof cfg.hizSiniri === 'number' ? cfg.hizSiniri : null };
+    }
+    /* 8.1'den beri (talimat task-6-talimat-8-1.md §5.2): düz sayılı sabit ("const uint16_t ileriEsik = 540;"). Tür listesi
+       ders-model.js SABIT'inki; hesaplı sabit (= a + b) null kalır. isim (= D5) ve hiz (adında "hiz") önce yakalar. */
+    if ((m = /^\s*(?:static\s+)?const\s+(?:unsigned\s+)?(?:int|long|short|byte|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t)\s+([A-Za-z_]\w*)\s*=\s*(-?\d+)\s*;/.exec(c))) {
+      return { tip: 'sabit', ad: m[1], deger: +m[2] };
+    }
+    /* 9.1'den beri (talimat task-8-talimat-9-1.md §4.4): hesaplı sabit ("sureDon90 * 120 / 90"). Değer DersModel'den (okunamazsa
+       null: sonuç "?"); sayili: bütün adlar çözüldüyse hesabın sayılı hâli. */
+    if ((m = /^\s*(?:static\s+)?const\s+(?:unsigned\s+)?(?:int|long|short|byte|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t)\s+([A-Za-z_]\w*)\s*=\s*([^;]+);/.exec(c)) && !/^\s*D\d+\s*$/.test(m[2])) {
+      const ifade = m[2].trim(), tablo = ctlSayilar();
+      const e = { tip: 'sabit', ad: m[1], deger: typeof tablo[m[1]] === 'number' ? tablo[m[1]] : null, ifade: ifade };
+      const sayili = ifade.replace(/[A-Za-z_]\w*/g, function (a) { const v = ctlSayi(a); return v === null ? a : String(v); });
+      if (!/[A-Za-z_]/.test(sayili)) e.sayili = sayili;
+      return e;
     }
     if ((m = /pinMode\(\s*(\w+)\s*,\s*(OUTPUT|INPUT)\s*\)/.exec(c)) && pinOf(m[1])) {
       return { tip: 'mod', ad: m[1], pin: pinOf(m[1]), mod: m[2] };
@@ -521,10 +606,18 @@ window.LessonEngine = (function () {
       const pin = pinOf(m[1]);
       return { tip: 'yaz', ad: m[1], pin: pin, yuksek: m[2] === 'HIGH', renk: pinRengi(pin, m[1]) };
     }
+    /* 9.1'den beri (§4.2): for (int k = A; k < B; k++) { … } → dongu. A ve B sayı ya da sabit (çözülemezse null: adet bilinmez).
+       Başka biçimler (--, += 2, >) bu kalıba uymaz: sahnesiz, açıklama yeter. */
+    if ((m = /^\s*for\s*\(\s*(?:int\s+)?([A-Za-z_]\w*)\s*=\s*([^;]+?)\s*;\s*\1\s*(<=?)\s*([^;]+?)\s*;\s*\1\s*\+\+\s*\)/.exec(c))) {
+      const bas = ctlSayi(m[2]), son = ctlSayi(m[4]), esit = m[3] === '<=';
+      return { tip: 'dongu', sayac: m[1], bas: bas, son: son, esit: esit,
+        adet: bas === null || son === null ? null : Math.max(0, son - bas + (esit ? 1 : 0)) };
+    }
     /* Robot derslerinin "while (1) delay(100);" satırı sonsuza dek bekler (plan 2026-10-19 §3):
        delay kalıbından ÖNCE yakalanır, yoksa 100 ms bekleme sanılır. Sahnesi dersle gelir. */
     if (/\bwhile\s*\(\s*(?:1|true)\s*\)/.test(c)) return { tip: 'dur' };
     if ((m = /delay\(\s*(\d+)\s*\)/.exec(c))) return { tip: 'bekle', ms: +m[1] };
+    if ((m = /\bdelay\(\s*([A-Za-z_]\w*)\s*\)/.exec(c))) return { tip: 'bekle', ms: ctlSayi(m[1]), ad: m[1] };   // 9.1: süre sabitten
     if ((m = /Serial\.begin\(\s*(\d+)\s*\)/.exec(c))) return { tip: 'baslat', hiz: +m[1] };
     /* 6.1'den beri: hazır araçlar (kütüphane). #include kara kutu: sahnesi yok, açıklaması yeter.
        `Joystick KumandaKolu;` araç (ad + resim), `KumandaKolu.begin(0x1A)` kart ↔ modül bağlantısı (adres),
@@ -548,7 +641,7 @@ window.LessonEngine = (function () {
       const e = { tip: 'motor', ad: m[1], tur: arac[m[1]], motor: m[2] };
       if (/^\d+$/.test(m[3])) e.hiz = +m[3];
       else {
-        const s = window.DersModel ? DersModel.sabitler(cfg.ctlLines) : {};
+        const s = ctlSayilar();
         e.hiz = typeof s[m[3]] === 'number' ? s[m[3]] : null;
         e.hizAd = m[3];
       }
@@ -569,11 +662,44 @@ window.LessonEngine = (function () {
       return Object.assign({ tip: 'pwm', ad: m[1], pin: pin, renk: pinRengi(pin, m[1]) },
         /^\d+$/.test(m[2]) ? { deger: +m[2] } : { degisken: m[2] });
     }
-    if ((m = /^\s*(?:[A-Za-z_]\w*\s+)?([A-Za-z_]\w*)\s*=\s*map\(\s*([A-Za-z_]\w*)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*\)/.exec(c))) {
-      return { tip: 'esle', hedef: m[1], kaynak: m[2], aralik: [+m[3], +m[4]], hedefAralik: [+m[5], +m[6]] };
+    /* 8.1'den beri (talimat §5.4, §5.5): sınır ve eşik sayı YA DA sabit adı. Ad, dersin sabitlerinden (DersModel.sabitler)
+       çözülür; çözülemezse null (sayı uydurulmaz, sahne adı yazar). Ad yoksa nesne 6.2'deki gibi (aralikAd/esikAd/degilse yok). */
+    const SINIR = '(-?\\d+|[A-Za-z_]\\w*)';
+    const sabitDeger = ctlSayi;
+    const adMi = function (x) { return /^-?\d+$/.test(x) ? null : x; };
+    /* 8.2 (talimat §6.1, §6.2): üç ve daha çok koşullu zincir; iç içe constrain(map(…), alt, üst) → sinirla + içinde esle. */
+    const zincir = zincirOf(i);
+    if (zincir) return zincir;
+    if ((m = new RegExp('^\\s*(?:[A-Za-z_]\\w*\\s+)?([A-Za-z_]\\w*)\\s*=\\s*constrain\\(\\s*map\\(\\s*([A-Za-z_]\\w*)\\s*,\\s*' + SINIR + '\\s*,\\s*' + SINIR +
+        '\\s*,\\s*' + SINIR + '\\s*,\\s*' + SINIR + '\\s*\\)\\s*,\\s*' + SINIR + '\\s*,\\s*' + SINIR + '\\s*\\)').exec(c))) {
+      const ic = { tip: 'esle', hedef: m[1], kaynak: m[2], aralik: [sabitDeger(m[3]), sabitDeger(m[4])], hedefAralik: [sabitDeger(m[5]), sabitDeger(m[6])] };
+      if (adMi(m[3]) || adMi(m[4])) ic.aralikAd = [adMi(m[3]), adMi(m[4])];
+      if (adMi(m[5]) || adMi(m[6])) ic.hedefAralikAd = [adMi(m[5]), adMi(m[6])];
+      const e = { tip: 'sinirla', hedef: m[1], kaynak: m[2], alt: sabitDeger(m[7]), ust: sabitDeger(m[8]), esle: ic };
+      if (adMi(m[7])) e.altAd = m[7];
+      if (adMi(m[8])) e.ustAd = m[8];
+      return e;
     }
-    if ((m = /\bif\s*\(\s*([A-Za-z_]\w*)\s*(>=|<=|>|<)\s*(-?\d+)\s*\)/.exec(c))) {
-      return { tip: 'esik', ad: m[1], op: m[2], esik: +m[3], sonra: kosulSonrasi(i, c.slice(m.index + m[0].length)) };
+    if ((m = new RegExp('^\\s*(?:[A-Za-z_]\\w*\\s+)?([A-Za-z_]\\w*)\\s*=\\s*map\\(\\s*([A-Za-z_]\\w*)\\s*,\\s*' + SINIR + '\\s*,\\s*' + SINIR +
+        '\\s*,\\s*' + SINIR + '\\s*,\\s*' + SINIR + '\\s*\\)').exec(c))) {
+      const e = { tip: 'esle', hedef: m[1], kaynak: m[2], aralik: [sabitDeger(m[3]), sabitDeger(m[4])], hedefAralik: [sabitDeger(m[5]), sabitDeger(m[6])] };
+      if (adMi(m[3]) || adMi(m[4])) e.aralikAd = [adMi(m[3]), adMi(m[4])];
+      if (adMi(m[5]) || adMi(m[6])) e.hedefAralikAd = [adMi(m[5]), adMi(m[6])];
+      return e;
+    }
+    // 8.1 (§5.3): constrain(kaynak, alt, üst) → sinirla; sınırlar sayı ya da sabit adı.
+    if ((m = new RegExp('^\\s*(?:[A-Za-z_]\\w*\\s+)?([A-Za-z_]\\w*)\\s*=\\s*constrain\\(\\s*([A-Za-z_]\\w*)\\s*,\\s*' + SINIR + '\\s*,\\s*' + SINIR + '\\s*\\)').exec(c))) {
+      const e = { tip: 'sinirla', hedef: m[1], kaynak: m[2], alt: sabitDeger(m[3]), ust: sabitDeger(m[4]) };
+      if (adMi(m[3])) e.altAd = m[3];
+      if (adMi(m[4])) e.ustAd = m[4];
+      return e;
+    }
+    if ((m = new RegExp('\\bif\\s*\\(\\s*([A-Za-z_]\\w*)\\s*(>=|<=|>|<)\\s*' + SINIR + '\\s*\\)').exec(c))) {
+      const e = { tip: 'esik', ad: m[1], op: m[2], esik: sabitDeger(m[3]) };
+      if (adMi(m[3])) e.esikAd = m[3];
+      if (/^\s*\}\s*else\s+if\b/.test(c)) e.degilse = true;
+      e.sonra = kosulSonrasi(i, c.slice(m.index + m[0].length));
+      return e;
     }
     /* Seri: satırdaki bütün print/println'ler birleşir. Yalnız metin yazan satır bugünkü gibi { tip, metin };
        bir değişkenin değerini yazan satırda (6.1: `Serial.println(yEkseni)`) parçalar da gelir: pencerede
@@ -631,9 +757,12 @@ window.LessonEngine = (function () {
       return `<div class="ks ks-mod" data-tip="mod">${cip(e.pin)}<span class="ks-yon ${cikis ? 'is-cikis' : 'is-giris'}" aria-hidden="true"><i></i></span><span class="ks-not">${cikis ? 'ÇIKIŞ: elektrik gönderir' : 'GİRİŞ: elektriği okur'}</span></div>`;
     }
     if (e.tip === 'bekle') {
-      const tur = e.ms / 1000;
+      const tur = (e.ms || 0) / 1000;
       const cizgi = SAAT_CIZGI;
-      return `<div class="ks ks-bekle" data-tip="bekle" data-ms="${e.ms}"><span class="ks-saat"><img src="assets/img/kod/kronometre.webp" alt="" draggable="false"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="ks-cizgi">${cizgi}</g><line class="ks-ibre" x1="50" y1="50" x2="50" y2="22" style="transform: rotate(${(tur % 1) * 360}deg)"/><circle class="ks-merkez" cx="50" cy="50" r="3"/></svg></span><span class="ks-not"><b>${e.ms}</b> ms = ${sn(e.ms)} bekle</span></div>`;
+      // Süre bir sabitten (9.1): adı da yazılır; değeri okunamazsa sayı yazılmaz, ibre sıfırda durur.
+      const bekleNot = !e.ad ? `<b>${e.ms}</b> ms = ${sn(e.ms)} bekle`
+        : e.ms === null ? `<b>${kacisHtml(e.ad)}</b> kadar bekle` : `<b>${kacisHtml(e.ad)}</b> = ${e.ms} ms = ${sn(e.ms)} bekle`;
+      return `<div class="ks ks-bekle" data-tip="bekle"${e.ms === null ? '' : ` data-ms="${e.ms}"`}><span class="ks-saat"><img src="assets/img/kod/kronometre.webp" alt="" draggable="false"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="ks-cizgi">${cizgi}</g><line class="ks-ibre" x1="50" y1="50" x2="50" y2="22" style="transform: rotate(${(tur % 1) * 360}deg)"/><circle class="ks-merkez" cx="50" cy="50" r="3"/></svg></span><span class="ks-not">${bekleNot}</span></div>`;
     }
     if (e.tip === 'baslat' || e.tip === 'seri') {
       /* IDE BİRLİĞİ (2026-10-26; talimat .superpowers/sdd/2026-10-25-ide-birligi §2.4): Seri Port Ekranı Ders 1.1'in IDE'sinin
@@ -692,18 +821,104 @@ window.LessonEngine = (function () {
     if (e.tip === 'esle') {
       // İki cetvel: üstte kaynağın aralığı, altta hedefinki; uçlar eşleşir, işaret ikisinde aynı oranda (--konum). Yalnız koddaki sayılar.
       // Değişkenlerin adı cetvellerin çiplerinde; not adları tekrarlamaz (6.2'nin `ileri`'si "ileri aralığı" diye yön gibi okunurdu).
+      // 8.1 (§5.5): uç sabit adıyla yazılmışsa sayısı (çözülemezse adı) uçta, ad = sayı notun sonunda.
+      const uc = (v, ad) => (typeof v === 'number' ? v : kacisHtml(ad || '?'));
       const cetvel = (ad, a, b) => `<span class="ks-cetvel" data-ad="${kacisAttr(ad)}"><span class="ks-cip ks-degisken">${kacisHtml(ad)}</span>` +
         `<small>${a}</small><i><b class="ks-esle-isaret"></b></i><small>${b}</small></span>`;
+      const aA = e.aralikAd || [null, null], hA = e.hedefAralikAd || [null, null];
+      const adlar = [[aA[0], e.aralik[0]], [aA[1], e.aralik[1]], [hA[0], e.hedefAralik[0]], [hA[1], e.hedefAralik[1]]]
+        .filter((x) => x[0]).map((x) => `<b>${kacisHtml(x[0])}</b> = ${typeof x[1] === 'number' ? x[1] : '?'}`);
       return `<div class="ks ks-esle" data-tip="esle"><span class="ks-cetveller" style="--konum: 0.5">` +
-        cetvel(e.kaynak, e.aralik[0], e.aralik[1]) + cetvel(e.hedef, e.hedefAralik[0], e.hedefAralik[1]) + `</span>` +
-        `<span class="ks-not">Üstteki aralık alttakine çevrilir</span></div>`;
+        cetvel(e.kaynak, uc(e.aralik[0], aA[0]), uc(e.aralik[1], aA[1])) + cetvel(e.hedef, uc(e.hedefAralik[0], hA[0]), uc(e.hedefAralik[1], hA[1])) + `</span>` +
+        `<span class="ks-not">Üstteki aralık alttakine çevrilir${adlar.length ? ' (' + adlar.join(', ') + ')' : ''}</span></div>`;
     }
     if (e.tip === 'esik') {
       // Sayı doğrusu: yalnız eşik işaretli, koşulun doğru olduğu yan vurgulu; uçlarında sayı yok (kolun uçları kodda yok).
+      // 8.1 (§5.4): eşik sabit adıyla yazılmışsa ad işaretin altında; "} else if" satırının notu "Değilse," ile başlar.
       const buyuk = e.op === '>' || e.op === '>=';
+      const sayi = typeof e.esik === 'number';
+      const kosul = sayi ? `${kacisHtml(e.ad)} ${e.esik}'${ekDan(e.esik)} ${ESIK_METNI[e.op] || ''}`
+        : `${kacisHtml(e.ad)} ${kacisHtml(e.esikAd || '?')} değerinden ${ESIK_METNI[e.op] || ''}`;
       return `<div class="ks ks-esik" data-tip="esik" data-op="${kacisAttr(e.op)}"><span class="ks-cip ks-degisken">${kacisHtml(e.ad)}</span>` +
-        `<span class="ks-dogru ${buyuk ? 'is-sag' : 'is-sol'}" aria-hidden="true"><i class="ks-dogru-yan"></i><b class="ks-esik-isaret">${e.esik}</b></span>` +
-        `<span class="ks-not">${kacisHtml(e.ad)} ${e.esik}'${ekDan(e.esik)} ${ESIK_METNI[e.op] || ''}: ${kacisHtml(e.sonra || 'içindekiler çalışır')}</span></div>`;
+        `<span class="ks-dogru ${buyuk ? 'is-sag' : 'is-sol'}" aria-hidden="true"><i class="ks-dogru-yan"></i><b class="ks-esik-isaret">${sayi ? e.esik : kacisHtml(e.esikAd || '?')}</b>` +
+        `${e.esikAd ? `<small class="ks-esik-ad">${kacisHtml(e.esikAd)}</small>` : ''}</span>` +
+        `<span class="ks-not">${e.degilse ? 'Değilse, ' : ''}${kosul}: ${kacisHtml(e.sonra || 'içindekiler çalışır')}</span></div>`;
+    }
+    if (e.tip === 'zincir') {
+      /* 8.2 (§6.1): koşullar yukarıdan aşağı, koddaki yazılarıyla; tıklanan satırın koşulu is-bu. Yön sözcüğü ve koddan
+         gelmeyen sayı yok. */
+      const ogeler = e.kosullar.map((k, n) => `<li class="ks-kosul${n === e.sira ? ' is-bu' : ''}"><code>${kacisHtml(k.metin)}</code>` +
+        (typeof k.esik === 'number' && k.esikAd ? `<small>${k.esik}</small>` : '') + `</li>`).join('');
+      const not = e.sira === 0 ? 'İlk koşul: doğruysa bloğu çalışır, alttakilere hiç bakılmaz.'
+        : `Buraya ancak üstteki <b>${e.sira}</b> koşulun hepsi yanlışsa bakılır.`;
+      return `<div class="ks ks-zincir" data-tip="zincir"><ol class="ks-zincir-liste">${ogeler}<li class="ks-kosul is-hicbiri">` +
+        (e.degilse ? 'hiçbiri: <code>else</code> bloğu' : 'hiçbiri doğru değilse hiçbir blok çalışmaz') + `</li></ol>` +
+        `<span class="ks-not">${not} Zincirde yalnız bir blok çalışır.</span></div>`;
+    }
+    if (e.tip === 'dongu') {
+      /* 9.1 (§4.2): sayacın aldığı değerler hücre hücre; son hücre (is-son) döngüyü bitiren değer. Hepsi koddan; 12'den çok turda
+         ya da sayı okunamazsa hücre çizilmez. */
+      const ad = kacisHtml(e.sayac), bilinir = e.adet !== null;
+      const bitir = bilinir ? e.bas + e.adet : null, hucreVar = bilinir && e.adet > 0 && e.adet <= 12;
+      const hucreler = hucreVar ? `<span class="ks-dongu-hucreler">` + Array.from({ length: e.adet }, (_, k) =>
+        `<span class="ks-dongu-hucre is-on" data-k="${e.bas + k}">${e.bas + k}</span>`).join('') +
+        `<span class="ks-dongu-hucre is-son" aria-hidden="true">${bitir}</span></span>` : '';
+      const not = !bilinir ? 'Süslü parantezin içi tekrar tekrar çalışır'
+        : `<b>${e.adet} kez</b>: ${ad} = ${e.bas} ile başlar, her turda 1 artar; ${ad} = ${bitir} olunca döngü biter`;
+      return `<div class="ks ks-dongu" data-tip="dongu"${bilinir ? ` data-adet="${e.adet}"` : ''}><span class="ks-etiket">${ad}</span>${hucreler}<span class="ks-not">${not}</span></div>`;
+    }
+    if (e.tip === 'sabit' && e.ifade) {
+      /* 9.1 (§4.4): hesap üç adımda: adlarıyla → sayılarıyla → sonuç. Küsurat notu yalnız tamsayı bölmesi gerçekten kestiyse. */
+      const goz = (x) => kacisHtml(x).replace(/\*/g, '×').replace(/\//g, '÷');
+      const adli = goz(e.ifade).replace(/[A-Za-z_]\w*/g, (a) => `<span class="ks-cip ks-degisken">${a}</span>`);
+      let not = 'Kart bunu kendisi hesaplar';
+      const p = e.sayili && /^\s*(\d+)\s*\*\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(e.sayili);
+      if (p && +p[3] && typeof e.deger === 'number' && (+p[1] * +p[2]) / +p[3] !== e.deger) {
+        not = `Kart bölmede küsuratı atar: ${+p[1] * +p[2]} ÷ ${+p[3]} = ${e.deger}`;
+      }
+      const ok = '<span class="ks-ok" aria-hidden="true">→</span>';
+      return `<div class="ks ks-isim ks-sabit ks-sabit-ifade" data-tip="sabit"><span class="ks-etiket">${kacisHtml(e.ad)}</span>${ok}` +
+        `<span class="ks-ifade">${adli}</span>${ok}` + (e.sayili ? `<span class="ks-ifade">${goz(e.sayili)}</span>${ok}` : '') +
+        `<span class="ks-cip ks-sayi"><b>${typeof e.deger === 'number' ? e.deger : '?'}</b></span><span class="ks-not">${not}</span></div>`;
+    }
+    if (e.tip === 'sabit') {
+      // 8.1 (§5.2): isim'in kalıbı (ad → değer); "Kodda ileriEsik yazan her yer 540 demek".
+      return `<div class="ks ks-isim ks-sabit" data-tip="sabit"><span class="ks-etiket">${kacisHtml(e.ad)}</span><span class="ks-ok" aria-hidden="true">→</span>` +
+        `<span class="ks-cip ks-sayi">${e.deger}</span><span class="ks-not">Kodda <b>${kacisHtml(e.ad)}</b> yazan her yer ${e.deger} demek</span></div>`;
+    }
+    if (e.tip === 'sinirla') {
+      /* 8.1 (§5.3): tek cetvel, iki ucu sınır (ks-sinir-uc); uçlarda koddaki sayı (yoksa ad). İşaret son hâlde üst uçta durur:
+         constrain'in davranışı (taşan değer uçta kalır), bir değer iddiası değil; üstünde sayı yok. */
+      const alt = typeof e.alt === 'number' ? e.alt : kacisHtml(e.altAd || '?');
+      const ust = typeof e.ust === 'number' ? e.ust : kacisHtml(e.ustAd || '?');
+      const adlar = [e.altAd, e.ustAd].filter(Boolean).map((a) => `<b>${kacisHtml(a)}</b>`);
+      if (e.esle) {
+        /* 8.2 (§6.2): iç içe constrain(map(…)): üstte esle'nin iki cetveli, altta kıskaç; tek kutu, tek not. */
+        const aA = e.esle.aralikAd || [null, null], hA = e.esle.hedefAralikAd || [null, null];
+        const uc = (v, ad) => (typeof v === 'number' ? v : kacisHtml(ad || '?'));
+        const cetvel = (ad, a, b) => `<span class="ks-cetvel" data-ad="${kacisAttr(ad)}"><span class="ks-cip ks-degisken">${kacisHtml(ad)}</span>` +
+          `<small>${a}</small><i><b class="ks-esle-isaret"></b></i><small>${b}</small></span>`;
+        return `<div class="ks ks-sinirla is-esle" data-tip="sinirla"><span class="ks-cetveller" style="--konum: 0.5">` +
+          cetvel(e.esle.kaynak, uc(e.esle.aralik[0], aA[0]), uc(e.esle.aralik[1], aA[1])) +
+          `<span class="ks-cetvel" data-ad="${kacisAttr(e.hedef)}"><span class="ks-cip ks-degisken">${kacisHtml(e.hedef)}</span><small>${alt}</small>` +
+          `<i><b class="ks-sinir-uc is-alt"></b><b class="ks-sinir-uc is-ust"></b><b class="ks-esle-isaret"></b></i><small>${ust}</small></span></span>` +
+          `<span class="ks-not">Önce çevirir, sonra sınırda keser: sonuç ${alt} ile ${ust} arasında kalır</span></div>`;
+      }
+      return `<div class="ks ks-sinirla" data-tip="sinirla"><span class="ks-cetveller"><span class="ks-cetvel" data-ad="${kacisAttr(e.kaynak)}">` +
+        `<span class="ks-cip ks-degisken">${kacisHtml(e.kaynak)}</span><small>${alt}</small>` +
+        `<i><b class="ks-sinir-uc is-alt"></b><b class="ks-sinir-uc is-ust"></b><b class="ks-sinirla-isaret"></b></i><small>${ust}</small></span></span>` +
+        `<span class="ks-not"><b>${kacisHtml(e.hedef)}</b> en az ${alt}, en çok ${ust} olur${adlar.length ? ' (' + adlar.join(', ') + ')' : ''}</span></div>`;
+    }
+    if (e.tip === 'bolge') {
+      /* 8.1 Merak karesi (§5.6; kodEtkisi üretmez): esik'in sayı doğrusu, iki işaret (alt, üst) ve altlarında adları, arası
+         vurgulu bant = ölü bölge; bandın solunda "geri", sağında "ileri" (kodun anlamı). Doğrunun uçlarında sayı yok; işaretlerin
+         yeri görsel, ölçek iddiası yok. Son hâlde bant içindeki işaret ortada. */
+      const isaret = (v, ad, sinif) => `<b class="ks-esik-isaret ${sinif}">${typeof v === 'number' ? v : kacisHtml(ad || '?')}</b>` +
+        (ad ? `<small class="ks-esik-ad ${sinif}">${kacisHtml(ad)}</small>` : '');
+      return `<div class="ks ks-bolge" data-tip="bolge"><span class="ks-cip ks-degisken">${kacisHtml(e.ad)}</span>` +
+        `<span class="ks-dogru ks-bolge-dogru" aria-hidden="true"><i class="ks-bolge-bant"></i>${isaret(e.alt, e.altAd, 'is-alt')}${isaret(e.ust, e.ustAd, 'is-ust')}` +
+        `<b class="ks-bolge-isaret"></b><small class="ks-bolge-yon is-geri">geri</small><small class="ks-bolge-yon is-ileri">ileri</small></span>` +
+        `<span class="ks-not">ölü bölge: hız 0</span></div>`;
     }
     /* Robot dersleri (7.1+; görünüm styles.css "Koda Tıkla" bölümü: .ks-dur, .ks-sonsuz, .ks-motor, .ks-kadran, .ks-hata). Son
        durum HTML'de; Hareket yalnız oraya gelişi oynatır. Fiziksel iddia yok (RK A-4): ileri/geri, sol/sağ, AO/BO yazılmaz. */
@@ -758,6 +973,31 @@ window.LessonEngine = (function () {
         `<img class="ks-buton${k.basili ? ' is-basili' : ''}" src="assets/img/kart/buton-ust.webp" alt="" draggable="false">` +
         `<span class="ks-direnc${k.direnc ? '' : ' is-yok'}">10K</span>` +
         `<span class="ks-deger">${k.deger === '?' ? '?' : k.deger}</span>${ledImg(k.renk || 'kirmizi', yanik)}</div>`;
+    }
+    /* 9.1 Merak (talimat §4.6): düzgün çokgende dış açı = aracın köşede döndüğü açı. Geometri kose'den (360 / kose); tamsayı
+       çıkmıyorsa kare boş (yuvarlanmış açı yazılmaz). Çizim anlatım katmanı (SVG çizgi ve yay). */
+    if (k.tip === 'disAci') {
+      const n = k.kose;
+      if (!(Number.isInteger(n) && n >= 3 && n <= 8) || 360 % n) return '';
+      const dis = 360 / n, ic = 180 - dis, rad = (d) => d * Math.PI / 180;
+      // Kenar 90 birim; şekil alttan sağa başlar, araç saat yönünün tersine döner (ilk dönüş sağ alt köşede).
+      const K = 90, nokta = [[0, 0]];
+      for (let j = 0; j < n; j++) { const [x, y] = nokta[j]; nokta.push([x + K * Math.cos(rad(j * dis)), y - K * Math.sin(rad(j * dis))]); }
+      const V = nokta[1], uz = 52, r1 = 30, r2 = 20;
+      const kutup = (r, d) => [V[0] + r * Math.cos(rad(d)), V[1] - r * Math.sin(rad(d))];
+      const yaz = (p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+      const bas = kutup(r1, 0), son = kutup(r1, dis), i1 = kutup(r2, dis), i2 = kutup(r2, 180);
+      const ucA = kutup(r1 - 6, dis - 12), ucB = kutup(r1 + 6, dis - 12);   // ok ucu: yayın bitişinde
+      const xs = nokta.map((p) => p[0]).concat(V[0] + uz), ys = nokta.map((p) => p[1]);
+      const kx = Math.min(...xs) - 8, ky = Math.min(...ys) - 8, en = Math.max(...xs) + 8 - kx, boy = Math.max(...ys) + 12 - ky;
+      return `<div class="ks ks-aci" data-tip="disAci" data-kose="${n}"><svg class="ks-aci-svg" viewBox="${kx.toFixed(1)} ${ky.toFixed(1)} ${en.toFixed(1)} ${boy.toFixed(1)}" aria-hidden="true">` +
+        `<polygon class="ks-aci-sekil" points="${nokta.slice(0, n).map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}"/>` +
+        `<path class="ks-aci-dilim" d="M ${yaz(V)} L ${yaz(i1)} A ${r2} ${r2} 0 0 0 ${yaz(i2)} Z"/>` +
+        `<line class="ks-aci-uzanti" x1="${V[0].toFixed(1)}" y1="${V[1].toFixed(1)}" x2="${(V[0] + uz).toFixed(1)}" y2="${V[1].toFixed(1)}"/>` +
+        `<path class="ks-aci-yay" pathLength="1" d="M ${yaz(bas)} A ${r1} ${r1} 0 0 0 ${yaz(son)}"/>` +
+        `<path class="ks-aci-uc" d="M ${yaz(ucA)} L ${yaz(son)} L ${yaz(ucB)}"/></svg>` +
+        `<span class="ks-aci-yazilar"><span class="ks-aci-ic">iç açı ${ic}°</span><span class="ks-aci-dis">dönüş ${dis}°</span>` +
+        `<span class="ks-aci-toplam">${n} × ${dis}° = 360°</span></span></div>`;
     }
     /* "ide": false (veride; 2.1 "SÃ¶NDÃ¼", 2.2 "YEÅžIL" kareleri): bozuk harfleri gösteren kare IDE ÇERÇEVESİZ, yalnız yazı.
        Gerçek Arduino IDE 2.3.10 seri veriyi UTF-8 çözer (TextDecoder), "SÖNDÜ"yü bozmaz: tıpatıp IDE kırpımında bozuk göstermek
@@ -1025,7 +1265,7 @@ window.LessonEngine = (function () {
       box.innerHTML = `
         <div class="callout green"><svg class="icon callout-icon"><use href="#icon-medal"/></svg>
           <span>${c.successText}</span>
-        </div>
+        </div>${c.sonraHtml ? '\n        ' + c.sonraHtml : ''}
         <button type="button" class="led-check-undo" onclick="LessonEngine.ledCheck(false)">Yine de bir sorun mu çıktı? Yardım al →</button>`;
       if (window.FX && !restore) {
         FX.sound('unlock');
@@ -1164,7 +1404,7 @@ window.LessonEngine = (function () {
     if (!ogeler.length) return '';
     let kirpim = 0;
     return `<div class="hata-sahne">
-      <p class="hata-sahne-baslik">En sık olanlar: senin tezgahın <strong>doğrusu</strong> gibi mi?</p>
+      <p class="hata-sahne-baslik">${metin('hataBaslik', 'En sık olanlar: senin tezgahın <strong>doğrusu</strong> gibi mi?')}</p>
       <ol class="hata-kartlar">${ogeler.map(function (it, i) {
         // Seri kartı hep tam satır: küçük Seri Port Ekranı gerçek boyda (1x) sığsın (talimat §2.4). Kırpım kimlikleri sayfada tekil:
         // ilk kırpımlı kart 'hk' (bugünkü derslerde tek), sonrakiler hk2, hk3 (robot: baud + mesaj).
@@ -1643,7 +1883,7 @@ window.LessonEngine = (function () {
     burstConfetti,
     initAccordions,
     renderMaterials, materialsReady,
-    pinMapHtml, togglePinMap,
+    pinMapHtml, togglePinMap, pinBuyut,
     clickToLearnHtml, selectCtlLine, kodEtkisi, kadranAci, merakSahneHtml, merakSahneKur, hataCevir, copyUserCode, lessonCode,
     toggleAiPrompts, copyPrompt,
     ledCheckHtml, ledCheck, restoreLedCheck, askHelpFromAI,

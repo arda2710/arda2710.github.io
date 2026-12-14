@@ -328,6 +328,10 @@
        {t, metin:'#id', deger}       yazıyı birden değiştir (deger işlev olabilir: sahne kurulurken hesaplanır)
        {t, dolum:'#id', bitis}       ilerleme çubuğu 0→%100
        {t, satirlar:'#id', liste, bitis}   çıktı satırları akar (gerçekteki gibi alta kayarak)
+         + zaman:[sn, …] (liste boyunda, artan; t'ye göre): satırlar eşit aralıkla değil bu anlarda gelir (9.1)
+       {t, rota:'#id', yol, bas, teker}   araç yolu (9.1): yol = [{ms, tur:'duz', uzun} | {ms, tur:'don', aci} |
+         {ms, tur:'dur'}], bas = [x, y, yön°] (0 yukarı, + saat yönü), teker = iz yarı genişliği (yoksa tek iz).
+         #id'nin içinde svg: path.ks-rota-iz (ya da .is-sol + .is-sag) ve g.ks-rota-arac-g; birim viewBox'ın birimi
        {t, kaydir:'#id', y, d}       öğenin içi y px'e kayar (liste tekerlekle kaydırılır)
        {t, alt:'yazı', bitis, ust}   sahne içi altyazı (ust: true/false verilmezse yer kendiliğinden)
        {t, tus:'Ctrl + A', bitis}    klavye kısayolu rozeti
@@ -347,6 +351,42 @@
       if ('bitis' in x) y.bitis = x.bitis + bas;
       return y;
     });
+  }
+  /* Araç yolunun integrali (rota olayı ve sahnelerin yer hesabı aynı işlevi kullanır): 20 ms'lik örnekler + bölüm sınırları.
+     Dönüş: { ornekler: [{ ms, x, y, yon }], toplam, poz(ms), kutu: { x, y, w, h } }; bilinmeyen tur → null + konsola tek hata. */
+  function rotaYolu(yol, bas) {
+    var o = [{ ms: 0, x: bas[0], y: bas[1], yon: bas[2] }], ms = 0, x = bas[0], y = bas[1], yon = bas[2];
+    for (var i = 0; i < yol.length; i++) {
+      var b = yol[i], x0 = x, y0 = y, yon0 = yon;
+      if (b.tur !== 'duz' && b.tur !== 'don' && b.tur !== 'dur') {
+        console.error('KurulumSahne: rota yolunda bilinmeyen tür (' + b.tur + '), yol çizilmedi.');
+        return null;
+      }
+      var n = Math.max(1, Math.ceil(b.ms / 20)), r = yon0 * Math.PI / 180;
+      for (var j = 1; j <= n; j++) {
+        var p = j / n;
+        if (b.tur === 'duz') { x = x0 + Math.sin(r) * b.uzun * p; y = y0 - Math.cos(r) * b.uzun * p; }
+        if (b.tur === 'don') yon = yon0 + b.aci * p;
+        o.push({ ms: ms + b.ms * p, x: x, y: y, yon: yon });
+      }
+      ms += b.ms;
+    }
+    function indeks(t) {   // t'ye kadarki son örnek (yarım ms pay: saniyeye çevirme yuvarlaması)
+      var a = 0, z = o.length - 1;
+      while (a < z) { var m = (a + z + 1) >> 1; if (o[m].ms <= t + 0.5) a = m; else z = m - 1; }
+      return a;
+    }
+    function poz(t) {
+      t = Math.min(Math.max(t, 0), ms);
+      var i0 = indeks(t), a = o[i0], b = o[i0 + 1];
+      if (!b || b.ms <= a.ms || t <= a.ms) return { x: a.x, y: a.y, yon: a.yon };
+      var p = (t - a.ms) / (b.ms - a.ms);
+      return { x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p, yon: a.yon + (b.yon - a.yon) * p };
+    }
+    var xs = o.map(function (s) { return s.x; }), ys = o.map(function (s) { return s.y; });
+    var kx = Math.min.apply(null, xs), ky = Math.min.apply(null, ys);
+    return { ornekler: o, toplam: ms, poz: poz, indeks: indeks,
+      kutu: { x: kx, y: ky, w: Math.max.apply(null, xs) - kx, h: Math.max.apply(null, ys) - ky } };
   }
   var SAHNELER = {};
 
@@ -1366,7 +1406,7 @@
           return { bas: x.t, d: AZ_HAREKET ? 0.001 : (x.d || 0.9), hedef: x.kam, z: x.kam ? (x.z || 1.6) : 1 };
         }),
         tik: o.filter(function (x) { return x.tik; }),
-        sinif: [], metin: {}, dolum: {}, satirlar: {}, kaydir: {},
+        sinif: [], metin: {}, dolum: {}, satirlar: {}, kaydir: {}, rota: {},
         alt: o.filter(function (x) { return x.alt; }).map(function (x) { return Object.assign({}, x); }),
         tus: o.filter(function (x) { return x.tus; }),
         not: o.filter(function (x) { return x.not; }),
@@ -1400,12 +1440,16 @@
         }
         if (x.dolum) (hazir.dolum[x.dolum] = hazir.dolum[x.dolum] || []).push(x);
         if (x.kaydir) (hazir.kaydir[x.kaydir] = hazir.kaydir[x.kaydir] || []).push(x);
+        if (x.rota) {
+          var ry = rotaYolu(x.yol, x.bas);
+          if (ry) (hazir.rota[x.rota] = hazir.rota[x.rota] || []).push(Object.assign({}, x, { hesap: ry }));
+        }
         if (x.satirlar) {
           if (x.liste === 'veri' && veri) x = Object.assign({}, x, { liste: JSON.parse(veri.getAttribute('data-cikti')) });
           (hazir.satirlar[x.satirlar] = hazir.satirlar[x.satirlar] || []).push(x);
         }
       });
-      hazir.sonSatir = {};
+      hazir.sonSatir = {}; hazir.sonRota = {};
       // açık temalı (beyaz) IDE'de yakın plan kenar karartması yarı güçte: gri pus gibi durmasın
       hazir.vinyet = icerik.querySelector('.ks-tema-acik') ? 0.5 : 1;
       bolumAktif = null; bolumTl = null;
@@ -1558,7 +1602,8 @@
       for (sec in hazir.satirlar) {
         var adet = 0, liste = [], hangi = -1;
         hazir.satirlar[sec].forEach(function (x, i) {
-          if (x.t <= t) { liste = x.liste; hangi = i; adet = Math.ceil(kis((t - x.t) / (x.bitis - x.t)) * liste.length); }
+          if (x.t <= t && x.zaman) { liste = x.liste; hangi = i; adet = x.zaman.filter(function (z) { return x.t + z <= t + 1e-6; }).length; }
+          else if (x.t <= t) { liste = x.liste; hangi = i; adet = Math.ceil(kis((t - x.t) / (x.bitis - x.t)) * liste.length); }
         });
         var anahtar = hangi + '|' + adet;
         if (hazir.sonSatir[sec] !== anahtar) {
@@ -1606,6 +1651,30 @@
         var gl = a > 0 ? 'inset 0 0 0 999px rgba(255,210,63,' + (0.35 * a).toFixed(3) + ')' : '';
         if (pe.style.boxShadow !== gl) pe.style.boxShadow = gl;
       });
+
+      // 4f) araç yolu (rota): t'ye bağlı, sarmada aynı kare. Olaydan önce başlangıç pozu ve boş iz.
+      for (sec in hazir.rota) {
+        var ro = hazir.rota[sec][0], basladi = false;
+        hazir.rota[sec].forEach(function (x) { if (x.t <= t + 1e-6) { ro = x; basladi = true; } });
+        var kap = bul(sec);
+        if (!kap) continue;
+        var rms = basladi ? Math.min((t - ro.t) * 1000, ro.hesap.toplam) : 0, rp = ro.hesap.poz(rms);
+        var rg = kap.querySelector('.ks-rota-arac-g');
+        function yv(v) { return String(+v.toFixed(2) + 0); }
+        if (rg) rg.setAttribute('transform', 'translate(' + yv(rp.x) + ' ' + yv(rp.y) + ') rotate(' + yv(rp.yon) + ')');
+        var ri = basladi ? ro.hesap.indeks(rms) : 0, rk = hazir.rota[sec].indexOf(ro) + '|' + ri;
+        if (hazir.sonRota[sec] === rk) continue;
+        hazir.sonRota[sec] = rk;
+        Array.prototype.slice.call(kap.querySelectorAll('.ks-rota-iz')).forEach(function (iz) {
+          var yan = !ro.teker ? 0 : iz.classList.contains('is-sol') ? -ro.teker : iz.classList.contains('is-sag') ? ro.teker : 0;
+          var d = '';
+          for (var q = 0; ri > 0 && q <= ri; q++) {
+            var s = ro.hesap.ornekler[q], a = s.yon * Math.PI / 180;
+            d += (q ? 'L' : 'M') + yv(s.x + yan * Math.cos(a)) + ' ' + yv(s.y + yan * Math.sin(a));
+          }
+          iz.setAttribute('d', d);
+        });
+      }
 
       // 4e) süs animasyonları t'ye bağlı (CSS'te hep 'paused'; gecikme = −t): duraklatınca durur, sarınca aynı kare
       var gecikme = (-t).toFixed(3) + 's';
@@ -1712,6 +1781,27 @@
         if (bilgiYazi.textContent !== aktifNot.not) bilgiYazi.textContent = aktifNot.not;
         bilgiEl.classList.add('on');
       } else bilgiEl.classList.remove('on');
+
+      // 10) alttaki altyazı ekran katmanındaki paneli yukarı iter (9.1 Adım 7: iki satırlık altyazı zemin panelinin
+      //     "Tahmin et / Dene / Ayarla" şeridini örtüyordu). Yalnız gerçekten çakışınca; çakışmayan sahnede panel yerinde kalır.
+      paneliIt(!!aktifAlt && !altEl.classList.contains('ks-alt-ust'));
+    }
+
+    /* Alttaki altyazının üst kenarı açık bir ekran-sabit panelin (.ks-sabit içi) alt kenarına PANEL_BOSLUK'tan fazla yaklaşırsa
+       panel aradaki fark kadar yukarı kayar (CSS translate, geçişli); panelin üstü PANEL_UST_SINIR'dan yukarı çıkmaz. Ölçüler
+       yerleşim değerleri (offset*: transform ve geçiş etkilemez), tuval biriminde; .ks-ust ile .ks-sabit tuvali aynı kaplar.
+       Altyazı translate(-50%) ile ortalı: yatay aralığı ebeveynin ortası ± yarım genişlik. */
+    var PANEL_BOSLUK = 12, PANEL_UST_SINIR = 12;
+    function paneliIt(altta) {
+      var altUst = altEl.offsetTop, orta = altEl.parentNode.offsetWidth / 2, yarim = altEl.offsetWidth / 2;
+      Array.prototype.forEach.call(sabit.children, function (p) {
+        var it = 0;
+        if (altta && p.classList.contains('on') && p.offsetLeft < orta + yarim && p.offsetLeft + p.offsetWidth > orta - yarim) {
+          it = Math.min(Math.max(0, p.offsetTop + p.offsetHeight + PANEL_BOSLUK - altUst), Math.max(0, p.offsetTop - PANEL_UST_SINIR));
+        }
+        var d = it ? '0px ' + (-Math.round(it)) + 'px' : '';   // tarayıcının yazdığı biçim: karşılaştırma her karede yazmasın
+        if (p.style.translate !== d) p.style.translate = d;
+      });
     }
 
     /* --- saat --- */
@@ -1792,7 +1882,7 @@
       ik: ik, bildirim: bildirim, paket: paket, sonKonum: sonKonum, ciktiYuklendi: ciktiYuklendi, seriPanel: seriPanel,
       varsayilanKod: function () { return VARSAYILAN_KOD.slice(); },
       KURULUM_SONU: KURULUM_SONU, kodBlok: kodBlok, ciktiPanel: ciktiPanel, yanPanel: yanPanel, seriIpucu: seriIpucu,
-      seriAcilisOlaylari: seriAcilisOlaylari, seriKirpim: seriKirpim
+      seriAcilisOlaylari: seriAcilisOlaylari, seriKirpim: seriKirpim, rotaYolu: rotaYolu
     },
     // lesson-engine.js (hata kartı, Koda Tıkla, Merak): küçük Seri Port Ekranı
     seriKirpim: seriKirpim,

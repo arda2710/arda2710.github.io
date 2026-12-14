@@ -446,13 +446,14 @@
       pinMarkup(uc[0], uc[1], r[0], SIRA_PINLER[pin].ust ? undefined : 'alt') +
       pinMarkup(COL[siraAnot(0)], siraUc(pin), r[0]) + '</g>';
   }
-  function siraMarkup(ledler, eskiPin) {
+  function siraMarkup(ledler, eskiPin, eskiCiz) {
     var out = '', yGnd = siraGndYolu();
     // Kablolar parçalardan ÖNCE: LED'ler ve dirençler üstlerinde kalsın.
     out += '<g class="wd-part" id="wd-part-kablo-gnd" data-part="kablo-gnd">' +
       wireMarkup('wd-path-sira-gnd', yGnd, '#33383F', '#6E7682') +
       pinMarkup(COL[C_GND_UST], SIRA_DIS, '#33383F') + pinMarkup(COL[C_GND_UST], SIRA_RAY, '#33383F') + '</g>';
-    if (eskiPin) out += eskiKabloMarkup(eskiPin);
+    // eskiCiz false: taşıma önceki derste yapıldı (7.1), eski kablo yok; yeni kablonun yolu ve rengi aşağıda aynı (tasi).
+    if (eskiPin && eskiCiz !== false) out += eskiKabloMarkup(eskiPin);
     ledler.forEach(function (l, k) {
       /* Devam dersinde ilk LED'in kablosu TAŞINAN kablodur (eskiPin, 6.2): aynı jumper, eskisinin rengi (3.1'in D9 mavisi;
          çocuk "kırmızı kablo nereden çıktı" demesin), LED ucu eskisinin deliğinde, yolu tasimaYolu. */
@@ -1426,8 +1427,8 @@
       { part: ['motor-kablo'], chip: 'Motor kabloları', ring: 'motor', col: [], dugme: 'Sıktım',
         yakin: { kareler: [kare('klemens-motor', 1), kare('klemens-motor', 2), kare('klemens-motor', 3)] },
         hint: 'Vidayı gevşet, telin ucunu deliğe sok, vidayı sık.', checkpoint: 'Dört tel klemenslerde; hafifçe çekince çıkmıyor.' },
-      /* Şeridin başında güç kablosunun üç ucu (talimat §6.2 tablosu "VM/GND kare şeridi + güç kablosunun üç ucu", §8.3; RK 7b):
-         rehber metni üç ucu anlatır (iki telli uç vidalara, küçük uç masaya, güç fişi Adım 5'e), resim üçünü gösterir. genis:
+      /* Şeridin başında güç kablosunun iki ucu (talimat §6.2 tablosu, §8.3; RK 7b; Arda 2026-12-02: Y değil çift kablo):
+         rehber metni iki ucu anlatır (iki telli uç vidalara, güç fişi Adım 5'e), resim ikisini gösterir. genis:
          resim 640 × 440 (.hata-foto oranı), kareye kırpılmaz (R4-2, review-4-icerik I-1). */
       { part: ['guc-kablosu'], chip: 'Güç kablosu', ring: 'vm', col: [], dugme: 'Sıktım',
         yakin: { kareler: [{ resim: 'assets/img/kart/guc-kablosu.webp', yazi: 'Güç kablosu', genis: true },
@@ -1441,7 +1442,7 @@
 
   /* kolD: kumanda kolu düzeni (kolDuzeni) ya da null. viewBox düzene bağlı: kol ve kablosu kadraja girsin. suD: sürücü
      düzeni (surucuDuzeni, Ders 7.1) ya da null; varsa viewBox onun (M20, teller ve çipler kadraja girsin). */
-  function svgMarkup(iki, sira, modul, buton, eskiPin, kolD, suD) {
+  function svgMarkup(iki, sira, modul, buton, eskiPin, kolD, suD, eskiCiz) {
     return '' +
 /* viewBox sola 140 birim genişletildi: laptop + Type-C kablosu oraya
    girdi (Arda: "burada da bilgisayara bağlı olacak, gösterebilir miyiz").
@@ -1614,7 +1615,7 @@ global.BoardSVG.groupMarkup({ rings: true, horizontal: true }) + '</g>' +
    aşağıdan giriyor. Kritik ölçüler: LED bbox x 363..424 / y -8..68,
    kart x 84..352 / y 88.4..228 — üçüncü kavis kartın sol tarafına
    girmeden önce y~85'e çıkıyor, yani kartın üstüne binmiyor. --- */
-(sira ? (modul ? modulMarkup(sira) : siraMarkup(sira, eskiPin) + (buton ? butonMarkup() : '')) : ((function () {
+(sira ? (modul ? modulMarkup(sira) : siraMarkup(sira, eskiPin, eskiCiz) + (buton ? butonMarkup() : '')) : ((function () {
   var d = iki ? blackWirePath2() : blackWirePath(COL[C_DIRENC]);
   return '<g class="wd-part" id="wd-part-jumper-black" data-part="jumper-black">' +
     wireMarkup('wd-path-black', d, '#33383F', '#6E7682') +
@@ -2028,12 +2029,16 @@ ledIc() +
     var buton = !!(sira && !modul && opts.buton);
     /* Devam dersi (6.2): LED'in eski kablosu da çizilir (yalnız LED sırası düzeninde, sıradaki
        bir LED'in pini değilse); ilk LED'in yeni kablosu onun taşınmış hâli (tasimaYolu, aynı renk,
-       LED ucu aynı delik). 3B aynı deliklere iner. */
+       LED ucu aynı delik). 3B aynı deliklere iner. Sonraki dersler (7.1) taşımayı kurmaz: eski kablo çizilmez (eskiCiz). */
     var eskiPin = (sira && !modul && opts.eskiPin && SIRA_PINLER[opts.eskiPin] &&
       !sira.some(function (l) { return l.pin === opts.eskiPin; })) ? opts.eskiPin : null;
+    /* Devam dersi taşımayı ÖNCEKİ derste yaptıysa (7.1: kurulacak'ta 'kablo-d5' yok) eski kablo artık yok: yeni kablo
+       taşınmış yolunda ve eski renginde durur (6.2'nin son hâli). Taşıma bu derste yapılıyorsa (6.2) eski kablo çizilir. */
+    var kurOpt = (Array.isArray(opts.kurulacak) && opts.kurulacak.length) ? opts.kurulacak : null;
+    var eskiCiz = !!eskiPin && (!kurOpt || kurOpt.indexOf('kablo-' + sira[0].pin.toLowerCase()) !== -1);
     if (sira) (modul ? modulTakDelik : siraTakDelik)(sira, eskiPin);
     if (buton) butonTakDelik();
-    if (eskiPin) TAK_DELIK[eskiKabloAdi(eskiPin)] = [siraKartUcu(eskiPin), [COL[siraAnot(0)], siraUc(eskiPin)]];
+    if (eskiCiz) TAK_DELIK[eskiKabloAdi(eskiPin)] = [siraKartUcu(eskiPin), [COL[siraAnot(0)], siraUc(eskiPin)]];
     /* Ders 6.1+: kumanda kolu düzeni (LED sırası düzeninde). opts.kumanda (dersin ders.kumanda'sı) yalnız "düzen var"
        bayrağı; kolun yeri TEK yerde, KOL_SECILEN. Veride yer yazılmışsa yok sayılır ve konsola yazılır: ikinci kopya
        sessizce geri gelmesin. Düzen kurulamazsa kol çizilmez ve konsola yazılır. */
@@ -2064,7 +2069,7 @@ ledIc() +
         return [].concat(s.part).some(function (p) { return kurulacak.indexOf(p) !== -1; });
       });
     }
-    if (eskiPin) {
+    if (eskiCiz) {
       // Yeni pinin kablosunu takan adım eski kabloyu kaldırır (kopya: ortak adım nesneleri değişmesin).
       var yeniKablo = 'kablo-' + sira[0].pin.toLowerCase();
       ADIMLAR = ADIMLAR.map(function (s) {
@@ -2112,7 +2117,7 @@ ledIc() +
     root.tabIndex = 0;
     root.innerHTML =
       '<div class="wd-stage-wrap">' +
-      '  <div class="wd-stage" id="wd-stage">' + svgMarkup(iki, sira, modul, buton, eskiPin, kolD, suD) + '</div>' +
+      '  <div class="wd-stage" id="wd-stage">' + svgMarkup(iki, sira, modul, buton, eskiPin, kolD, suD, eskiCiz) + '</div>' +
       '  <div class="wd-stage-tools">' +
       '    <button type="button" class="wd-x-ray-btn" id="wd-xray" hidden>İçini gör</button>' +
       '    <button type="button" class="wd-x-ray-btn" id="wd-magnify" hidden><img class="fx-ikon" src="assets/img/esya/alet-kod.webp" alt="" aria-hidden="true" draggable="false"> Yakından bak</button>' +
@@ -2575,13 +2580,23 @@ ledIc() +
       sonraki();
     }
 
-    /* Devam dersinde LED bu kurulumun işi değil: kutlama son adımın parçasında. */
+    /* Devam dersinde LED bu kurulumun işi değil: kutlama son adımın parçasında. Son adımın parçası çizili değilse (7.1'in
+       "kutu"su: gövde kadraj dışında) geriye doğru, kablo OLMAYAN ilk çizili parça (7.1'de motor sürücü): kutlama eski
+       devrenin LED'ine düşmesin (robot ortak R4-2 içerik M-5). Son adımı parçalı derslerde bu yol hiç çalışmaz. */
     function sonParca() {
       var son = ADIMLAR[ADIMLAR.length - 1];
       var adlar = son ? [].concat(son.part) : [];
       for (var i = adlar.length - 1; i >= 0; i--) {
         var e = svg.querySelector('#wd-part-' + adlar[i]);
         if (e) return e;
+      }
+      for (var a = ADIMLAR.length - 2; a >= 0; a--) {
+        var oncekiler = [].concat(ADIMLAR[a].part);
+        for (var b = oncekiler.length - 1; b >= 0; b--) {
+          if (/^kablo-|^motor-kablo$|^guc-kablosu$/.test(oncekiler[b])) continue;
+          var o = svg.querySelector('#wd-part-' + oncekiler[b]);
+          if (o) return o;
+        }
       }
       return null;
     }

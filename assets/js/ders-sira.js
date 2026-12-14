@@ -46,6 +46,8 @@ let E = null, api = null;       // dersin eklentisi (ders.eklenti) ve kancaları
      hataSahneleri, seriDogru   "olmadı" kartları (lesson-engine.js)
      metinler    LED'e özgü ekran metinlerinin derse göre karşılığı (plan §6.3)
      eklenti     eklentinin adı (DersSira.eklentiler; robot dersleri 'arac': ders-arac.js), eklentinin alanları onun dosyasında
+     kodCipleri  { sabit adı: yazı }: Adım 4 önizlemesinde o sabitin satırının sonunda kısa not çipi (9.1 "kalibre et")
+     senYapSahne Adım 7'de görevlerin üstünde izlenen sahne (izle-sahneleri.js adı; başlığı metinler.senYapSahneBaslik)
      usbKapilari kartın bilgisayara bağlı olması gereken adımlar (kapı ve engel yalnız bunlarda USB'ye bakar; yoksa hepsi) */
 function metin(ad, varsayilan) { return (ders.metinler && ders.metinler[ad]) || varsayilan; }
 
@@ -83,7 +85,12 @@ function renderStepContent() {
     LessonEngine.initAccordions(false);
     LessonEngine.merakSahneKur(area);
   } else if (currentStep === 7) {
-    area.innerHTML = senYapHtml();
+    area.innerHTML = (ders.senYapSahne ? sahneKutusuHtml({
+      on: 'senyap',
+      baslik: metin('senYapSahneBaslik', 'Önce izle'),
+      aria: sahneAria(ders.senYapSahne, 'Görevin nasıl yapılacağını gösteren animasyon')
+    }) : '') + senYapHtml();
+    if (ders.senYapSahne) sahneKutusuKur('senyap', ders.senYapSahne);
   } else if (currentStep === 8) {
     LessonEngine.renderQuiz();
   } else if (currentStep === 9) {
@@ -225,11 +232,14 @@ function kodOnizlemeHtml() {
      Tıkla'nın hiz tipinden (LessonEngine.kodEtkisi: değer DersModel'den, okunamazsa çip yok). Çip tıklanmaz ve seçilemez
      (styles.css .kod-kadran-cip): elle kopyalanan koda karışmaz; "Kopyala" lessonCode()'dan kopyalar. hizSiniri yoksa dize bugünkü. */
   const satirlar = lessonData.ctlLines || [];
-  if (typeof ders.hizSiniri === 'number' && satirlar.map(function (l) { return l.code; }).join('\n') === kod) {
+  if ((typeof ders.hizSiniri === 'number' || ders.kodCipleri) && satirlar.map(function (l) { return l.code; }).join('\n') === kod) {
     const html = satirlar.map(function (l, i) {
       const e = LessonEngine.kodEtkisi(i);
       const k = String(l.code).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      return k + (e && e.tip === 'hiz' && typeof e.deger === 'number' ? '<span class="kod-kadran-cip" aria-hidden="true">' +
+      // 9.1 (ders.kodCipleri): sabitin tanımlandığı satırın sonunda kısa not çipi.
+      const t = ders.kodCipleri && /^\s*const\s+[\w\s]+?\s+(\w+)\s*=/.exec(String(l.code));
+      const cip = t && Object.prototype.hasOwnProperty.call(ders.kodCipleri, t[1]) ? '<span class="kod-cip" aria-hidden="true">' + ders.kodCipleri[t[1]] + '</span>' : '';
+      return k + cip + (typeof ders.hizSiniri === 'number' && e && e.tip === 'hiz' && typeof e.deger === 'number' ? '<span class="kod-kadran-cip" aria-hidden="true">' +
         '<img src="assets/img/kod/kadran.webp" alt="" draggable="false"><b>%' + e.deger + '</b> · sınır %' + e.sinir + '</span>' : '');
     }).join('\n');
     return `<pre class="kod-onizleme" aria-label="Karta yüklenecek kod"><code>${html}</code></pre>`;
@@ -697,7 +707,7 @@ function basaDon() {
       (ders.trafikModulu ? [] : ['reversed', 'short', 'noresistor']).concat(ders.seriSahne ? ['baud'] : []),
     seriDogru: ders.seriDogru,       // seri hata kartının doğrusu dersin kendi satırı ({sayi})
     metinler: ders.metinler || {},   // LED'e özgü metinlerin derse göre karşılığı (plan §6.3)
-    hizSiniri: ders.hizSiniri,       // robot dersleri: Koda Tıkla kadranının sınır çizgisi (7.x 70, 8.x/9.x 20; yoksa yok)
+    hizSiniri: ders.hizSiniri,       // robot dersleri: Koda Tıkla kadranının sınır çizgisi (7.x, 8.x, 9.x 20; yoksa yok)
     // Kaldığın yerden devam: geçilen adımların sahnesi geri gelir.
     devamHazirla: function (enIleri) {
       if (enIleri > 3) { UsbLink.geriYukle(); if (wiring) wiring.setStep(wiring.stepCount() - 1); }

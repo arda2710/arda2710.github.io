@@ -223,8 +223,8 @@ window.Hareket = (function () {
     } else if (e.tip === 'bekle') {
       const ibre = q('.ks-ibre'), sayi = q('.ks-not b');
       const sure = Math.min(Math.max(e.ms, 300), 1600) / 1000;
-      ibreDondur(ibre, 0, (e.ms / 1000) * 360, sure * 1000, 'linear');
-      if (sayi) {
+      if (e.ms !== null) ibreDondur(ibre, 0, (e.ms / 1000) * 360, sure * 1000, 'linear');
+      if (sayi && !e.ad) {
         const t0 = performance.now();
         const adim = function (t) {
           const k = Math.min(1, (t - t0) / (sure * 1000));
@@ -299,6 +299,62 @@ window.Hareket = (function () {
         .finished.then(function () { temizle([isaret]); }, function () {});
       if (yan) Motion.animate(yan, { scaleX: [0, 1] }, { duration: 0.55, delay: 0.25, ease: 'easeOut' })
         .finished.then(function () { temizle([yan]); }, function () {});
+    } else if (e.tip === 'dongu') {
+      /* 9.1 (§4.2): hücreler sırayla yanar (tur sayısı canlı artar), döngüyü bitiren hücre bir kez sarsılır. */
+      const hucre = qa('.ks-dongu-hucre.is-on'), son = q('.ks-dongu-hucre.is-son');
+      hucre.forEach(function (x, k) {
+        x.classList.remove('is-on');
+        setTimeout(function () { x.classList.add('is-on'); }, 350 * (k + 1));
+      });
+      if (son) Motion.animate(son, { x: [0, -3, 3, -2, 0] }, { duration: 0.35, delay: 0.35 * (hucre.length + 1) })
+        .finished.then(function () { temizle([son]); }, function () {});
+    } else if (e.tip === 'sabit' && e.ifade) {
+      /* 9.1 (§4.4): hesabın parçaları soldan sağa belirir; sonuç HTML'deki yazı (ara sayı yok). */
+      const parca = qa('.ks-ifade, .ks-ok, .ks-sayi');
+      if (parca.length) Motion.animate(parca, { opacity: [0, 1], x: [-8, 0] }, { duration: 0.4, ease: 'easeOut', delay: Motion.stagger(0.25) })
+        .finished.then(function () { temizle(parca); }, function () {});
+    } else if (e.tip === 'disAci') {
+      /* 9.1 Merak (§4.6): dönüş yayı 0'dan açısına büyür, sonra etiketler belirir. */
+      const yay = q('.ks-aci-yay'), uc = q('.ks-aci-uc'), yazi = qa('.ks-aci-yazilar > span');
+      if (yay && typeof yay.animate === 'function') {
+        yay.animate([{ strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }], { duration: 800, easing: 'ease-in-out' });
+      }
+      if (uc && typeof uc.animate === 'function') uc.animate([{ opacity: 0 }, { opacity: 0, offset: 0.9 }, { opacity: 1 }], { duration: 850 });
+      if (yazi.length) Motion.animate(yazi, { opacity: [0, 1], y: [6, 0] }, { duration: 0.35, ease: 'easeOut', delay: Motion.stagger(0.3, { startDelay: 0.8 }) })
+        .finished.then(function () { temizle(yazi); }, function () {});
+    } else if (e.tip === 'sabit') {
+      /* 8.1 (talimat task-6-talimat-8-1.md §5.2): isim'in kalıbı; ok, sonra sayı çipi belirir. */
+      const parca = qa('.ks-etiket, .ks-ok, .ks-cip');
+      if (parca.length) Motion.animate(parca, { opacity: [0, 1], x: [-10, 0] }, { duration: 0.4, ease: 'easeOut', delay: Motion.stagger(0.15) })
+        .finished.then(function () { temizle(parca); }, function () {});
+    } else if (e.tip === 'zincir') {
+      /* 8.2 (§6.1): koşullar sırayla belirir (yukarıdan aşağı bakılır), tıklanan koşul bir kez nabız atar. */
+      const li = qa('.ks-kosul'), bu = q('.ks-kosul.is-bu');
+      if (li.length) Motion.animate(li, { opacity: [0, 1], x: [-8, 0] }, { duration: 0.3, ease: 'easeOut', delay: Motion.stagger(0.25) })
+        .finished.then(function () { temizle(li); }, function () {});
+      if (bu) Motion.animate(bu, { scale: [1, 1.04, 1] }, { duration: 0.4, delay: 0.25 * li.length, ease: 'easeInOut' })
+        .finished.then(function () { temizle([bu]); }, function () {});
+    } else if (e.tip === 'sinirla' && e.esle) {
+      /* 8.2 (§6.2): iç içe constrain(map(…)): işaretler çevirme oranına kayar, sonra kıskaç kapanır. */
+      const isaretler = qa('.ks-esle-isaret'), uclar = qa('.ks-sinir-uc');
+      if (isaretler.length) Motion.animate(isaretler, { left: ['0%', '50%'] }, { duration: 0.7, ease: 'easeOut' })
+        .finished.then(function () { isaretler.forEach(function (x) { x.style.left = ''; }); temizle(isaretler); }, function () {});
+      if (uclar.length) Motion.animate(uclar, { scaleY: [1, 1.35, 1] }, { duration: 0.35, delay: 0.75, ease: 'easeOut' })
+        .finished.then(function () { temizle(uclar); }, function () {});
+    } else if (e.tip === 'sinirla') {
+      /* 8.1 (§5.3): etiketsiz işaret cetvelin sağ ucunun dışından gelir, üst sınıra çarpıp orada durur (constrain'in davranışı;
+         değer iddiası yok). Son yer HTML'de (uç); burada yalnız oraya geliş. */
+      const isaret = q('.ks-sinirla-isaret'), uc = q('.ks-sinir-uc.is-ust');
+      if (isaret) Motion.animate(isaret, { left: ['135%', '100%', '104%', '100%'] }, { duration: 0.8, ease: 'easeOut' })
+        .finished.then(function () { isaret.style.left = ''; temizle([isaret]); }, function () {});
+      if (uc) Motion.animate(uc, { scaleY: [1, 1.35, 1] }, { duration: 0.35, delay: 0.3, ease: 'easeOut' })
+        .finished.then(function () { temizle([uc]); }, function () {});
+    } else if (e.tip === 'bolge') {
+      /* 8.1 Merak (§5.6): bant içindeki etiketsiz işaret ≈ 1,2 sn titreyip ortada durur (sürekli titreme yok: dikkat değişim
+         anına). */
+      const isaret = q('.ks-bolge-isaret');
+      if (isaret) Motion.animate(isaret, { x: [0, -6, 5, -4, 6, -3, 2, 0] }, { duration: 1.2, ease: 'easeInOut' })
+        .finished.then(function () { temizle([isaret]); }, function () {});
     } else if (e.tip === 'oku') {
       const b = q('.ks-buton');
       if (b) Motion.animate(b, { y: [0, 5, 0], scale: [1, 0.93, 1] }, { duration: 0.45, repeat: 1, ease: 'easeInOut' })
